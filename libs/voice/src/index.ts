@@ -4,9 +4,10 @@
  * wants read. Remove it by deleting this library and the app's one adapter file (docs/architecture/voice.md).
  */
 export { VoiceInput } from "./voice-input";
-export { useSpeechRecognition, PROBLEM_TEXT, type RecognitionProblem } from "./use-speech-recognition";
+export { useSpeechRecognition, PROBLEM_TEXT, type RecognitionProblem, type Transcribe } from "./use-speech-recognition";
 export { useSpeechOutput } from "./use-speech-output";
 export { useVoicePreference } from "./use-voice-preference";
 export { DEFAULT_PREFERENCE, readPreference, writePreference, type VoicePreference } from "./preference";
 export { chosenOption, cleanTranscript, editDistance, likelyMishearings, spokenDigits, vocabularyOf } from "./transcript";
+export { createEndOfSpeech, type EndOfSpeech } from "./end-of-speech";
 export { recognitionConstructor } from "./speech-types";

@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { MicIcon, SquareIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { Loader2Icon, MicIcon, SquareIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { Button } from "@healthcare/ui/primitives";
 import { cn } from "@healthcare/ui/lib/utils";
-import { PROBLEM_TEXT, useSpeechRecognition } from "./use-speech-recognition";
+import { PROBLEM_TEXT, type Transcribe, useSpeechRecognition } from "./use-speech-recognition";
 import { useVoicePreference } from "./use-voice-preference";
 
 /**
@@ -19,6 +19,7 @@ export function VoiceInput({
   showSpeakToggle = false,
   onListening,
   scope = "figures",
+  transcribe,
 }: {
   onHeard: (heard: string) => void;
   disabled?: boolean;
@@ -32,16 +33,27 @@ export function VoiceInput({
    * too, which needs a second, stronger acknowledgement because the browser's speech service hears the names.
    */
   scope?: "figures" | "patients";
+  /**
+   * The organization's own speech server. With it the microphone is recorded and sent there (never to a browser company),
+   * so the note says so and spoken patient names need no second acknowledgement; without it the browser's own
+   * recognition listens.
+   */
+  transcribe?: Transcribe;
 }) {
   const [preference, setPreference] = useVoicePreference();
   const [explaining, setExplaining] = React.useState(false);
-  const { supported, listening, interim, problem, start, stop, clearProblem } = useSpeechRecognition({ language: preference.language, onHeard });
-  React.useEffect(() => onListening?.(listening ? interim : null), [listening, interim, onListening]);
+  const { supported, listening, transcribing, interim, problem, start, stop, clearProblem } = useSpeechRecognition({
+    language: preference.language,
+    onHeard,
+    transcribe,
+  });
+  const ownServer = transcribe !== undefined;
+  React.useEffect(() => onListening?.(listening ? interim : transcribing ? "…" : null), [listening, transcribing, interim, onListening]);
   if (!supported) return null;
 
   const press = () => {
     if (listening) return stop();
-    if (!preference.accepted || (scope === "patients" && !preference.patientNames)) return setExplaining(true);
+    if (!preference.accepted || (scope === "patients" && !ownServer && !preference.patientNames)) return setExplaining(true);
     start();
   };
 
@@ -56,10 +68,16 @@ export function VoiceInput({
           aria-label={listening ? "Stop listening" : "Ask by voice"}
           aria-pressed={listening}
           title={listening ? "Stop listening" : "Ask by voice"}
-          disabled={disabled}
+          disabled={disabled || transcribing}
           onClick={press}
         >
-          {listening ? <SquareIcon aria-hidden className="animate-pulse" /> : <MicIcon aria-hidden />}
+          {transcribing ? (
+            <Loader2Icon aria-hidden className="animate-spin" />
+          ) : listening ? (
+            <SquareIcon aria-hidden className="animate-pulse" />
+          ) : (
+            <MicIcon aria-hidden />
+          )}
         </Button>
         {showSpeakToggle ? (
           <Button
@@ -76,7 +94,7 @@ export function VoiceInput({
           </Button>
         ) : null}
         <p role="status" aria-live="polite" className="sr-only">
-          {listening ? (interim ? `Hearing: ${interim}` : "Listening…") : ""}
+          {transcribing ? "Reading what you said…" : listening ? (interim ? `Hearing: ${interim}` : "Listening…") : ""}
         </p>
       </div>
       {problem ? (
@@ -89,7 +107,12 @@ export function VoiceInput({
       ) : null}
       {explaining ? (
         <div role="group" aria-label="Before you use voice" className="grid gap-2 rounded-md border bg-muted p-2.5 text-meta">
-          {scope === "patients" ? (
+          {ownServer ? (
+            <p>
+              Your voice is sent to your organization&apos;s own speech server to be turned into words. It is not sent to the browser&apos;s company. This
+              application keeps no audio and no spoken words.
+            </p>
+          ) : scope === "patients" ? (
             <p>
               Spoken patient names are heard by your browser&apos;s speech service, which may send the audio to the browser&apos;s company (Google in Chrome,
               Microsoft in Edge) outside this application. Use this only where your organization allows it, in a place others cannot overhear, and say a name
@@ -117,7 +140,7 @@ export function VoiceInput({
               type="button"
               size="sm"
               onClick={() => {
-                setPreference(scope === "patients" ? { accepted: true, patientNames: true } : { accepted: true });
+                setPreference(scope === "patients" && !ownServer ? { accepted: true, patientNames: true } : { accepted: true });
                 setExplaining(false);
                 // The browser asks for the microphone when listening starts.
                 queueMicrotask(start);

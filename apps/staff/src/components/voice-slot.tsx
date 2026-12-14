@@ -1,14 +1,44 @@
 /**
  * The staff app's only door to `@healthcare/voice` (docs/architecture/voice.md). Everything voice-related in the app imports
  * from here. To remove voice: delete `libs/voice`, its dependency in package.json and `transpilePackages`, and replace this
- * file's body with stubs of the four exports that do nothing (`VoiceInput` renders null, `mishearingsFor` returns [],
- * `correctWord` returns its input, `useVoiceAnswers` has no-op functions) — no other file changes.
+ * file's body with stubs of its exports that do nothing (`VoiceInput` renders null, `mishearingsFor` returns [],
+ * `correctWord` and `heardAsCommand` return their input, `chooseByVoice` returns null, `useVoiceAnswers` has no-op
+ * functions) and delete `app/(staff)/voice-actions.ts`. The API side is the folder `apps/api/src/app/voice`.
  */
 "use client";
 
-import { chosenOption, likelyMishearings, spokenDigits, useSpeechOutput, useVoicePreference, vocabularyOf, VoiceInput } from "@healthcare/voice";
+import * as React from "react";
+import { chosenOption, likelyMishearings, spokenDigits, useSpeechOutput, useVoicePreference, vocabularyOf, VoiceInput as VoiceButton } from "@healthcare/voice";
+import { transcribeSpeech, voiceEngine } from "@/app/(staff)/voice-actions";
 
-export { VoiceInput };
+let engineRequest: Promise<"server" | "browser"> | null = null;
+
+/** Which engine the organization uses, asked once per page load. Null while it is not known yet. */
+function useVoiceEngine(): "server" | "browser" | null {
+  const [engine, setEngine] = React.useState<"server" | "browser" | null>(null);
+  React.useEffect(() => {
+    engineRequest ??= voiceEngine().catch(() => "browser" as const);
+    void engineRequest.then(setEngine);
+  }, []);
+  return engine;
+}
+
+/** Speech to the organization's own server (the API's `/voice/transcribe`); returns the words or throws. */
+async function transcribeOnServer(recording: { audio: string; mimeType: string; language: string }): Promise<string> {
+  const result = await transcribeSpeech(recording as Parameters<typeof transcribeSpeech>[0]);
+  if (!result.ok) throw new Error(result.message);
+  return result.data.text;
+}
+
+/**
+ * The microphone. With a speech server configured (`SPEECH_URL` on the API) the recording goes there and never to a
+ * browser company; otherwise the browser's own recognition listens. Shown once the engine is known.
+ */
+export function VoiceInput(props: Omit<React.ComponentProps<typeof VoiceButton>, "transcribe">) {
+  const engine = useVoiceEngine();
+  if (engine === null) return null;
+  return <VoiceButton {...props} transcribe={engine === "server" ? transcribeOnServer : undefined} />;
+}
 
 /** Reads an answer's own sentence aloud when the question was asked by voice and the person has not muted answers. */
 export function useVoiceAnswers() {

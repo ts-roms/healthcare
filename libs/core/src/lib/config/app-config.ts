@@ -147,6 +147,13 @@ const appConfigSchema = z
     PLATFORM_ADMIN_MFA_REQUIRED: booleanString.optional(),
     CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
     CLAMAV_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(60_000),
+    // Speech recognition on the organization's own server for spoken questions (docs/architecture/voice.md): any server with
+    // the OpenAI-compatible POST /v1/audio/transcriptions (a self-hosted Whisper server). Unset: the staff app uses the
+    // browser's own recognition, which may send audio to the browser's company.
+    SPEECH_URL: z.string().url().optional(),
+    SPEECH_MODEL: z.string().min(1).optional(),
+    SPEECH_API_KEY: z.string().min(1).optional(),
+    SPEECH_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(15_000),
     // Telemedicine video (LiveKit). Leave unset to run online consultations without video (phone fallback).
     // LIVEKIT_URL is the WebSocket URL browsers connect to, e.g. wss://video.example.ph.
     LIVEKIT_URL: z.string().url().optional(),
@@ -474,6 +481,10 @@ const BLANK_MEANS_UNSET = [
   "CLAMAV_HOST",
   "CLAMAV_PORT",
   "CLAMAV_TIMEOUT_MS",
+  "SPEECH_URL",
+  "SPEECH_MODEL",
+  "SPEECH_API_KEY",
+  "SPEECH_TIMEOUT_MS",
   "LIVEKIT_URL",
   "LIVEKIT_API_KEY",
   "LIVEKIT_API_SECRET",

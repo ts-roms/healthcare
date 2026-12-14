@@ -1,4 +1,4 @@
-# Voice (Ask by voice) — phases 1 and 2
+# Voice (Ask by voice) — phases 1 to 3
 
 A removable module, `libs/voice` (`@healthcare/voice`, `scope:shared`, `type:ui`): speak a question, check what was heard, hear a short answer.
 
@@ -31,3 +31,17 @@ A removable module, `libs/voice` (`@healthcare/voice`, `scope:shared`, `type:ui`
 ## Tests
 
 `libs/voice/src/*.test.ts` (transcript cleaning, near-miss suggestions, preference storage). Recognition itself needs a real microphone and browser: checked by hand (Chrome: allow the microphone, ask "no-shows last week", check the heard line, send, hear the answer).
+
+## Phase 3 — self-hosted speech
+
+Recognition can run on the organization's own server, so audio and spoken patient names never reach a browser company.
+
+- **The server:** any speech server that offers the OpenAI-compatible `POST /v1/audio/transcriptions` (self-hosted Whisper servers do). The platform does not ship or pin one: choose, size and secure it yourself (a GPU is best; a small model runs on CPU with more delay), keep it on a private network reachable only from the API, and test Filipino and Taglish phrases from your own clinics with it before relying on it. Which model and server give good enough accuracy is for you to measure; none is claimed here.
+- **Configuration (API):** `SPEECH_URL` (base address, no path), optional `SPEECH_MODEL`, `SPEECH_API_KEY`, `SPEECH_TIMEOUT_MS` (default 15 s). Unset: nothing changes and the browser's recognition is used (phases 1–2).
+- **Flow:** the staff app records the microphone in memory (`libs/voice` `recordUntilQuiet`: stops after a quiet moment, 12 s at most, a 6 s wait for speech), sends it as base64 JSON through a server action to `POST /api/v1/voice/transcribe` (permission `voice.use`, 20 a minute per person, 650 KB at most), which calls the speech server through the `SPEECH_TO_TEXT` port (`apps/api/src/app/voice`: `WhisperHttpSpeechToText`, `UnconfiguredSpeechToText`) and returns only text. The text is then read exactly like typed words (heard line, "Did you mean…?", numbered patient results). The browser never contacts the speech server.
+- **Audit and privacy:** `voice.transcribe` is audited with size, language and outcome only — never the audio or the words. Nothing is stored. The recognizer is given a fixed vocabulary prompt of the application's own terms, never anything about a person.
+- **Engine choice:** `GET /voice/status` answers `server` or `browser`; the microphone appears once it is known. With `server` the note says audio goes to the organization's own server, and spoken patient names need no second acknowledgement (they stay inside the organization). A custom role must be given `voice.use` (migration `0161` grants it to every built-in role holding `assistant.ask` or `patient.search`); without it a person falls back to the browser's recognition.
+- **Failure:** an unreachable or refusing speech server is `422 speech_unavailable` ("Type the question instead"); nothing falls back to the browser silently, because that would send the audio somewhere the organization chose not to.
+- **Not built:** streaming recognition (the whole short recording is sent once), speaker identification, a bundled speech server in the self-host compose file.
+
+**To remove phase 3 only:** delete `apps/api/src/app/voice`, its lines in `app.module.ts`, `SPEECH_*` in the configuration, `voice.use` (a new migration removing the permission) and `app/(staff)/voice-actions.ts`; the voice module then uses the browser engine alone. To remove voice as a whole, see above.
