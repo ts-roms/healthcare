@@ -384,6 +384,22 @@ read by `apps/staff/src/lib/command-bar.ts` (pure, unit-tested; fixed word lists
 Every result is a link; nothing is done for the person. Patients come first when an action was named, screens otherwise.
 No API, permission or migration was added.
 
+## Commands (administrator-defined)
+
+Not a rule: an administrator gives the organization its own phrases (migration `0162`, table `assistant_voice_command`; settings
+**Assistant commands**, `/admin/assistant/commands`). A command is a normalised phrase (lower case words, a leading "open" dropped;
+2–40 characters with a letter, so a patient number is never a phrase) and either a **screen** (an address of the staff app) or a **report**:
+one to six steps, each a catalogue question of Ask with an optional period and comparison. Nothing runs on the server: the staff app
+matches what is said or typed against the active commands (`apps/staff/src/lib/voice-commands.ts`, the same reading as the API's
+`normaliseCommandPhrase`) and, for a report, asks each question through the ordinary `POST /assistant/ask/answer` as the person speaking,
+so every figure keeps that route's permissions, withheld wording, scope and audit. A screen command opens only when the person's own
+screen list holds it. Reports run in the Ask chat; screens in the Go to box (typed or spoken). Routes: `GET /assistant/voice-commands`
+(`assistant.ask`, active ones), `GET /assistant/voice-commands/manage`, `POST`, `PUT /:id` with `expectedVersion`
+(`assistant.configure`; audited `assistant.voice-command.create|update` with phrase, kind and number of steps, never figures). A phrase is
+unique among the active commands of an organization; a command is switched off, not deleted. No new permission. Integration test
+`apps/api/test/assistant-voice-commands.int.spec.ts`, journey step in `apps/e2e/tests/37-voice.journey.ts`. Not built: exporting a report as
+CSV or PDF, patient lists (a patient report would need its own permission, audit per patient and compliance review), per-person phrases.
+
 ## Integration points and limits
 
 - Dispensing is not charged by billing, so it is not part of `billing.uncharged-work`; laboratory orders and consultations

@@ -128,6 +128,58 @@ test("a clear button empties the question box, and there is no speaker button in
   await expect(chat.getByRole("button", { name: /read answers aloud/i })).toHaveCount(0);
 });
 
+test("an administrator defines a report and a screen command; staff run them by typing the phrase", async () => {
+  await admin.goto("/admin/assistant/commands");
+
+  // A report of two of Ask's questions.
+  await admin.locator("#new-phrase").fill("Inventory report");
+  await admin.locator("#new-q0").selectOption({ label: "Low stock" });
+  await admin.getByRole("button", { name: "Add a question" }).first().click();
+  await admin.locator("#new-q1").selectOption({ label: "Expiring stock" });
+  await admin.getByRole("button", { name: "Add command" }).click();
+  await expect(admin.getByText("Command added").first()).toBeVisible();
+  await expect(admin.getByText(/"inventory report" runs/)).toContainText("Low stock, Expiring stock");
+
+  // A phrase for a screen, and a number alone is refused.
+  await admin.locator("#new-phrase").fill("Cashier");
+  await admin.getByRole("radio", { name: "Open a screen" }).first().click();
+  await admin.locator("#new-screen").selectOption({ label: "Billing" });
+  await admin.getByRole("button", { name: "Add command" }).click();
+  await expect(admin.getByText(/"cashier" opens/)).toContainText("Billing");
+  await admin.locator("#new-phrase").fill("0042");
+  await admin.getByRole("radio", { name: "Open a screen" }).first().click();
+  await admin.locator("#new-screen").selectOption({ label: "Billing" });
+  await admin.getByRole("button", { name: "Add command" }).click();
+  await expect(admin.getByText(/numbers alone are read as patient numbers/).first()).toBeVisible();
+
+  // Typed in the Ask chat, the report asks both questions, one answer each.
+  await admin.goto("/");
+  await admin.getByRole("button", { name: "Ask a question" }).click();
+  const chat = admin.getByRole("dialog", { name: "Ask" });
+  const box = chat.getByRole("textbox", { name: "Question for Ask" });
+  await box.fill("open inventory report");
+  await chat.getByRole("button", { name: "Send" }).click();
+  const log = chat.getByRole("log", { name: "Conversation with Ask" });
+  await expect(log.getByText("You:")).toHaveCount(1);
+  await expect(log).toContainText("Low stock");
+  await expect(log).toContainText("Expiring stock");
+  await chat
+    .getByRole("button", { name: "Close" })
+    .first()
+    .click()
+    .catch(() => undefined);
+
+  // Typed in the Go to box, the screen phrase opens its screen.
+  await admin.goto("/");
+  await admin.keyboard.press("Control+k");
+  await admin.getByRole("combobox").first().fill("cashier");
+  await admin
+    .getByRole("option", { name: /Billing/ })
+    .first()
+    .click();
+  await admin.waitForURL(/\/billing$/);
+});
+
 test("dictation lands in the note as selected, unsaved text, and signed notes have no microphone", async () => {
   await doctor.goto(`/clinic/encounters/${encounterId}`);
   const subjective = doctor.getByRole("textbox", { name: "Subjective" });

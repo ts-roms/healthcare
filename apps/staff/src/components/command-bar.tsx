@@ -8,6 +8,9 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, s
 import { findPatientsForCommand } from "@/app/(staff)/command-actions";
 import { chooseByVoice, heardAsCommand, VoiceInput } from "./voice-slot";
 import { todayIn } from "@/lib/clinic-mapping";
+import { loadVoiceCommands } from "@/app/(staff)/assistant-commands-actions";
+import type { VoiceCommand } from "@/lib/api/types";
+import { commandFor } from "@/lib/voice-commands";
 import { commandItems, commandScreens, parseCommand, screenToOpen, type CommandGroup, type CommandItem, type CommandPatient } from "@/lib/command-bar";
 
 const GROUP_ICON: Record<CommandGroup, typeof SearchIcon> = { Patients: UserRoundIcon, Screens: LayoutGridIcon, Help: BookOpenIcon, Search: SearchIcon };
@@ -44,6 +47,8 @@ export function CommandBar({
   const [searching, setSearching] = React.useState<string | null>(null);
   // Spoken: the results are numbered so one can be chosen by saying its number; typing again ends it.
   const [voiceMode, setVoiceMode] = React.useState(false);
+  // The organization's own commands (settings → Assistant commands), loaded each time the box opens.
+  const [commands, setCommands] = React.useState<VoiceCommand[]>([]);
   const latest = React.useRef(0);
   const listId = React.useId();
 
@@ -67,8 +72,28 @@ export function CommandBar({
     return () => clearTimeout(timer);
   }, [open, query, found?.query]);
 
+  // The organization's commands, each time the box opens (an administrator may have changed them).
+  React.useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void loadVoiceCommands().then(
+      (result) => current && setCommands(result.ok ? result.data : []),
+      () => current && setCommands([]),
+    );
+    return () => {
+      current = false;
+    };
+  }, [open]);
+
   const patients = found && found.query === query ? found.patients : [];
-  const items = text.trim() ? commandItems(parsed, { screens, patients, help, permissions }) : [];
+  const allowedHrefs = React.useMemo(() => new Set(screens.map((s) => s.href)), [screens]);
+  // A phrase the organization defined for a screen comes first, when the person may open that screen.
+  const own = text.trim() ? commandFor(text, commands, allowedHrefs) : null;
+  const ownItem: CommandItem[] =
+    own?.kind === "screen" && own.href
+      ? [{ id: `command:${own.id}`, group: "Screens", label: own.title, detail: "Your organization's command", href: own.href }]
+      : [];
+  const items = text.trim() ? [...ownItem, ...commandItems(parsed, { screens, patients, help, permissions })] : [];
   const current = items.length ? Math.min(active, items.length - 1) : -1;
 
   // Ctrl+K or ⌘K anywhere opens it (and closes it again).
@@ -162,6 +187,10 @@ export function CommandBar({
                 if (item) return go(item);
                 // A screen named plainly ("open billing") is opened at once; a patient, a day or an unclear name is listed to choose from.
                 const words = heardAsCommand(heard);
+                // The organization's own phrase for a screen opens it at once.
+                const command = commandFor(words, commands, allowedHrefs);
+                if (command?.kind === "screen" && command.href)
+                  return go({ id: `command:${command.id}`, group: "Screens", label: command.title, href: command.href });
                 const target = screenToOpen(parseCommand(words, todayIn(timeZone ?? "Asia/Manila"), screens), screens);
                 if (target) return go({ id: `screen:${target.href}`, group: "Screens", label: target.label, href: target.href });
                 setVoiceMode(true);

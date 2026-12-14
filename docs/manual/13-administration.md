@@ -602,6 +602,21 @@ Staff then see the rule's suggestions on its screen, and all of them in one plac
 ([Getting started](01-getting-started.md#how-to-see-everything-the-assistant-suggests)), with each check they may read shown as on or off. A
 check whose source a person may not read is never named to them, only counted.
 
+### How to add your own commands (screens and reports)
+
+Staff can say or type a phrase of your choosing, in the **Go to** box (Ctrl+K) and in the Ask chat, to open a screen or to get a report of figures, for
+example "inventory report" or "cashier". A report is a short list of Ask's questions; nothing in it is about one patient.
+
+1. Choose **Settings → Assistant commands** (`assistant.configure`).
+2. Under **Add a command**, type **When someone says** (for example "inventory report") and, if you like, **Called**.
+3. Choose **Run a report** and pick up to six questions (for example **Low stock**, **Expiring stock**), each with a period and, where it makes sense, a
+   comparison; or choose **Open a screen** and pick the screen. Select **Add command**.
+
+A phrase is matched as typed or said, with or without "open" in front. A screen command opens only for people who may open that screen. A report asks each
+question as the person who asked, so someone without access to revenue is told so and still gets the other figures. A phrase made only of numbers is refused,
+because numbers are read as patient numbers. **Change** edits a command; **Switch off** hides it and frees its phrase (nothing is deleted, and every change is in
+the audit log). Reports run in the Ask chat (the round Ask button), screens in the Go to box.
+
 The rules, and the screen each speaks on:
 
 | Rule                                                          | Screen                    | Who sees it                                                                          |

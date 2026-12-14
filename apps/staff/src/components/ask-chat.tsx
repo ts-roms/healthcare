@@ -7,7 +7,10 @@ import { AskAnswerCard } from "@healthcare/ui/healthcare";
 import { cn } from "@healthcare/ui/lib/utils";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@healthcare/ui/primitives";
 import { answerInChat, askInChat, type AskChatExample, type AskChatReply, loadAskExamples } from "@/app/(staff)/assistant/ask/actions";
+import { loadVoiceCommands } from "@/app/(staff)/assistant-commands-actions";
+import type { VoiceCommand } from "@/lib/api/types";
 import { ASK_HOME } from "@/lib/assistant-ask";
+import { commandFor } from "@/lib/voice-commands";
 import { AssistantMark } from "./assistant-mark";
 import { NextLink } from "./next-link";
 import { heardAsQuestion, useVoiceAnswers, useVoiceAutoSend, VoiceInput } from "./voice-slot";
@@ -20,6 +23,8 @@ type ExamplesState = AskChatExample[] | "loading" | "failed" | null;
 const MAX_MESSAGES = 30;
 /** Examples offered in an empty chat and after a question that was not recognised. */
 const EXAMPLES_SHOWN = 6;
+/** Screen commands open from the Go to box, not here: the chat runs reports only. */
+const NO_SCREENS: ReadonlySet<string> = new Set();
 const COULD_NOT_REACH: AskChatReply = { kind: "error", message: "Ask could not be reached just now. Try again in a moment." };
 
 /**
@@ -36,6 +41,8 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
   const [expanded, setExpanded] = React.useState(false);
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [examples, setExamples] = React.useState<ExamplesState>(null);
+  // The organization's own report commands (settings → Assistant commands), loaded at each opening.
+  const [commands, setCommands] = React.useState<VoiceCommand[]>([]);
   const [text, setText] = React.useState("");
   const [pending, startTransition] = React.useTransition();
   const nextId = React.useRef(0);
@@ -57,6 +64,11 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
+    if (next)
+      void loadVoiceCommands().then(
+        (result) => setCommands(result.ok ? result.data : []),
+        () => setCommands([]),
+      );
     if (next && (examples === null || examples === "failed")) {
       setExamples("loading");
       void loadAskExamples().then(
@@ -86,6 +98,20 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
     });
   };
 
+  /** Runs an organization's report command: its questions are asked one after another as this person, each with their own permissions and audit. */
+  const runReport = (command: VoiceCommand, said: string) => {
+    if (pending) return;
+    stopSpeaking();
+    add({ from: "you", text: said });
+    startTransition(async () => {
+      for (const step of command.steps) {
+        const reply = await answerInChat({ questionId: step.questionId, period: step.period, compare: step.compare }).catch(() => COULD_NOT_REACH);
+        add({ from: "ask", reply });
+      }
+      inputRef.current?.focus();
+    });
+  };
+
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const said = text.trim();
@@ -94,6 +120,8 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
     byVoice.current = false;
     setText("");
     setHeard(null);
+    const command = commandFor(said, commands, NO_SCREENS);
+    if (command?.kind === "report") return runReport(command, said);
     ask(said, () => askInChat(said), true, spoken);
   };
 
@@ -107,7 +135,9 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
       byVoice.current = false;
       setText("");
       setHeard(null);
-      ask(words, () => askInChat(words), true, true);
+      const command = commandFor(words, commands, NO_SCREENS);
+      if (command?.kind === "report") runReport(command, words);
+      else ask(words, () => askInChat(words), true, true);
       return;
     }
     byVoice.current = true;

@@ -46,6 +46,8 @@ import { AskService } from "./assistant/ask/ask.service";
 import { AssistantController } from "./assistant/assistant.controller";
 import { AssistantRules } from "./assistant/assistant-rules";
 import { AssistantService } from "./assistant/assistant.service";
+import { VoiceCommandController } from "./assistant/voice-commands/voice-command.controller";
+import { VoiceCommandService } from "./assistant/voice-commands/voice-command.service";
 import { PlatformTenantsController } from "./platform/platform-tenants.controller";
 import { PlatformTenantsService } from "./platform/platform-tenants.service";
 import { AppBillingSources } from "./adapters/billing-adapters";
@@ -279,6 +281,7 @@ export class AppModule implements NestModule {
         PlatformTenantsController,
         AssistantController,
         AskController,
+        VoiceCommandController,
         VoiceController,
         AuditRetentionController,
         FhirController,
@@ -341,6 +344,7 @@ export class AppModule implements NestModule {
         AssistantRules,
         AssistantService,
         AskService,
+        VoiceCommandService,
         RecordCopyService,
         RealtimeGateway,
         LaboratoryNotifications,
