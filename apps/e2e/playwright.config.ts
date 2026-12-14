@@ -10,6 +10,7 @@ import {
   PORTAL_PORT,
   PORTAL_URL,
   REDIS_URL,
+  SPEECH_PORT,
   STAFF_PORT,
   STAFF_URL,
 } from "./support/env";
@@ -48,6 +49,9 @@ const apiEnv = {
   S3_ACCESS_KEY_ID: process.env.E2E_S3_ACCESS_KEY_ID ?? "healthcare",
   S3_SECRET_ACCESS_KEY: process.env.E2E_S3_SECRET_ACCESS_KEY ?? "healthcare-dev-secret",
   S3_FORCE_PATH_STYLE: "true",
+  // Spoken questions and dictation (journey 37) go to a fake speech server the journey starts on this port; the API does
+  // not contact it until someone speaks.
+  SPEECH_URL: `http://127.0.0.1:${SPEECH_PORT}`,
 };
 // The journeys that need stored documents check this (they skip when it is empty).
 process.env.S3_ENDPOINT = apiEnv.S3_ENDPOINT;
