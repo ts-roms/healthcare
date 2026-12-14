@@ -1,4 +1,4 @@
-# Voice (Ask by voice) — phases 1 to 3
+# Voice (Ask by voice) — phases 1 to 4
 
 A removable module, `libs/voice` (`@healthcare/voice`, `scope:shared`, `type:ui`): speak a question, check what was heard, hear a short answer.
 
@@ -45,3 +45,14 @@ Recognition can run on the organization's own server, so audio and spoken patien
 - **Not built:** streaming recognition (the whole short recording is sent once), speaker identification, a bundled speech server in the self-host compose file.
 
 **To remove phase 3 only:** delete `apps/api/src/app/voice`, its lines in `app.module.ts`, `SPEECH_*` in the configuration, `voice.use` (a new migration removing the permission) and `app/(staff)/voice-actions.ts`; the voice module then uses the browser engine alone. To remove voice as a whole, see above.
+
+## Phase 4 — dictation into the consultation note
+
+A microphone beside each section of an editable consultation note (Subjective, Objective, Assessment, Plan; `apps/staff/.../clinic/encounters/[id]/note-editor.tsx`).
+
+- **Only with your own speech server.** Clinical words are never handed to a browser company's recognition: with the browser engine (no `SPEECH_URL`) the dictation buttons are not shown at all. `DictationButton` in `libs/voice` has no browser path.
+- **Transcription only.** Nothing is summarised, coded, diagnosed or filled in. The recognizer is given a neutral prompt (`DICTATION_PROMPT`: clinical speech in English or Filipino), never anything about the patient or the consultation.
+- **Route:** `POST /api/v1/voice/dictate` — permissions `voice.use` and `encounter.write`, 10 a minute per person, one clip up to 45 seconds (it ends after a 2.5 s pause) and 4,000 characters of text; audited `voice.dictate` with size, language and outcome only, never the audio or the words. Longer clips take the speech server longer: raise `SPEECH_TIMEOUT_MS` (default 15 s) if yours is slow.
+- **Into the field, not the record.** The words are inserted at the caret (or replace a selection) with spacing and a capital after a sentence end (`insertDictation`), and are **selected** so what was added is plain to see; a note under the field says to read and correct it before signing. Dictating saves nothing and signs nothing: the draft, signing, amendments and revision history work exactly as for typed text. A result that would pass the 20,000-character limit is refused with a message, never cut off. Read-only (signed) notes show no microphone.
+- **Layout words:** "new line" and "new paragraph" (and "bagong linya", "bagong talata") become line breaks. Punctuation is left to the recognizer: "period" is also clinical language ("menstrual period"), so it is never a command.
+- **Not built:** voice commands that edit a note ("delete the last sentence"), dictation into diagnoses, orders or prescriptions (those are structured and stay typed), an ambient scribe that summarises a conversation, medical-vocabulary biasing beyond the neutral prompt. Accuracy for drug names, doses and Filipino medical speech must be measured with your own clinicians before relying on it; always read what was dictated.

@@ -1,4 +1,4 @@
-import { createEndOfSpeech, type EndOfSpeech } from "./end-of-speech";
+import { createEndOfSpeech, type EndOfSpeech, type EndOfSpeechOptions } from "./end-of-speech";
 
 const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"] as const;
 
@@ -25,7 +25,7 @@ export interface Recording {
  * Records until the person stops speaking (a quiet moment), they stop it, or it runs too long. Everything is released —
  * the microphone, the audio context, the recorder — whatever the ending. The audio exists only in memory.
  */
-export async function recordUntilQuiet(): Promise<Recording> {
+export async function recordUntilQuiet(options: EndOfSpeechOptions = {}): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const mimeType = pickMimeType();
   const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -35,7 +35,7 @@ export async function recordUntilQuiet(): Promise<Recording> {
   analyser.fftSize = 1024;
   context.createMediaStreamSource(stream).connect(analyser);
   const samples = new Uint8Array(analyser.fftSize);
-  const endOfSpeech = createEndOfSpeech();
+  const endOfSpeech = createEndOfSpeech(options);
   let reason: EndOfSpeech | "stopped-early" = "stopped-early";
   let discarded = false;
 

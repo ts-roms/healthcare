@@ -3,18 +3,48 @@
 import * as React from "react";
 import { AlertTriangleIcon } from "lucide-react";
 import { Button, Label, Textarea } from "@healthcare/ui/primitives";
-import { NOTE_FIELDS, type NoteForm } from "@/lib/encounter-mapping";
+import { DictationButton, placeDictation } from "@/components/voice-slot";
+import { NOTE_FIELDS, type NoteForm, type NoteKey } from "@/lib/encounter-mapping";
+
+const NOTE_MAX = 20_000;
 
 /** SOAP note: one scrolling document, editable or read-only. */
 export function NoteEditor({ value, onChange, readOnly }: { value: NoteForm; onChange: (value: NoteForm) => void; readOnly: boolean }) {
   const id = React.useId();
+  const fields = React.useRef<Partial<Record<NoteKey, HTMLTextAreaElement | null>>>({});
+  // The dictated words are selected once they are in the field, so what was added is plain to see (and easy to delete).
+  const selectAfter = React.useRef<{ key: NoteKey; start: number; end: number } | null>(null);
+  const [dictated, setDictated] = React.useState<{ key: NoteKey; refused: boolean } | null>(null);
+  React.useLayoutEffect(() => {
+    const pending = selectAfter.current;
+    if (!pending) return;
+    selectAfter.current = null;
+    const field = fields.current[pending.key];
+    field?.focus();
+    field?.setSelectionRange(pending.start, pending.end);
+  });
+
+  /** Dictated words go into the field at the caret; nothing is saved or signed by dictating. */
+  const dictate = (key: NoteKey, words: string) => {
+    const field = fields.current[key];
+    const text = value[key];
+    const placed = placeDictation(text, field?.selectionStart ?? text.length, field?.selectionEnd ?? text.length, words, NOTE_MAX);
+    if (!placed) return setDictated({ key, refused: true });
+    selectAfter.current = { key, start: placed.selectStart, end: placed.selectEnd };
+    setDictated({ key, refused: false });
+    onChange({ ...value, [key]: placed.value });
+  };
+
   return (
     <div className="flex flex-col gap-4">
       {NOTE_FIELDS.map((f) => (
         <section key={f.key} className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-${f.key}`} className="text-meta font-semibold tracking-wide text-muted-foreground uppercase">
-            {f.label}
-          </Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={`${id}-${f.key}`} className="text-meta font-semibold tracking-wide text-muted-foreground uppercase">
+              {f.label}
+            </Label>
+            {readOnly ? null : <DictationButton label={f.label} onText={(words) => dictate(f.key, words)} />}
+          </div>
           {readOnly ? (
             <p id={`${id}-${f.key}`} className="text-body whitespace-pre-wrap">
               {value[f.key] || <span className="text-muted-foreground">—</span>}
@@ -22,13 +52,26 @@ export function NoteEditor({ value, onChange, readOnly }: { value: NoteForm; onC
           ) : (
             <Textarea
               id={`${id}-${f.key}`}
+              ref={(node) => {
+                fields.current[f.key] = node;
+              }}
               value={value[f.key]}
               maxLength={20_000}
               placeholder={f.placeholder}
               className={f.key === "subjective" || f.key === "objective" ? "min-h-28" : "min-h-20"}
-              onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
+              onChange={(e) => {
+                if (dictated?.key === f.key) setDictated(null);
+                onChange({ ...value, [f.key]: e.target.value });
+              }}
             />
           )}
+          {dictated?.key === f.key ? (
+            <p role="status" className="text-meta text-muted-foreground">
+              {dictated.refused
+                ? "The dictated words would make this section too long, so none were added. Shorten the text and dictate again."
+                : "Dictated words are selected. Read them and correct anything misheard before you sign: they are transcribed as spoken, never summarised."}
+            </p>
+          ) : null}
         </section>
       ))}
     </div>

@@ -7,6 +7,8 @@ import { VoiceService } from "./voice.service";
 
 /** Recordings a person may send a minute (each is a few seconds of speech). */
 const TRANSCRIBE_LIMIT = 20;
+/** Dictated clips a person may send a minute (each up to about a minute of speech). */
+const DICTATE_LIMIT = 10;
 
 /**
  * Spoken questions (docs/architecture/voice.md, "Self-hosted speech"): turns a short recording into words on the
@@ -32,5 +34,14 @@ export class VoiceController {
   @ApiOperation({ summary: "Words from a short recording (kept nowhere; audited without the audio or the words)" })
   transcribe(@CurrentActor() actor: Actor, @Body() body: TranscribeDto) {
     return this.voice.transcribe(actor, body);
+  }
+
+  @Post("dictate")
+  @HttpCode(200)
+  @RequirePermissions("voice.use", "encounter.write")
+  @RateLimitPerPerson(DICTATE_LIMIT)
+  @ApiOperation({ summary: "Words from a clip dictated into a consultation note (transcription only; kept nowhere; audited without the audio or the words)" })
+  dictate(@CurrentActor() actor: Actor, @Body() body: TranscribeDto) {
+    return this.voice.dictate(actor, body);
   }
 }

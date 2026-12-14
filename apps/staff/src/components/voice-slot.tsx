@@ -2,14 +2,24 @@
  * The staff app's only door to `@healthcare/voice` (docs/architecture/voice.md). Everything voice-related in the app imports
  * from here. To remove voice: delete `libs/voice`, its dependency in package.json and `transpilePackages`, and replace this
  * file's body with stubs of its exports that do nothing (`VoiceInput` renders null, `mishearingsFor` returns [],
- * `correctWord` and `heardAsCommand` return their input, `chooseByVoice` returns null, `useVoiceAnswers` has no-op
+ * `correctWord` and `heardAsCommand` return their input, `chooseByVoice` returns null, `DictationButton` renders null, `placeDictation` returns null, `useVoiceAnswers` has no-op
  * functions) and delete `app/(staff)/voice-actions.ts`. The API side is the folder `apps/api/src/app/voice`.
  */
 "use client";
 
 import * as React from "react";
-import { chosenOption, likelyMishearings, spokenDigits, useSpeechOutput, useVoicePreference, vocabularyOf, VoiceInput as VoiceButton } from "@healthcare/voice";
-import { transcribeSpeech, voiceEngine } from "@/app/(staff)/voice-actions";
+import {
+  chosenOption,
+  DictationButton as DictateButton,
+  insertDictation,
+  likelyMishearings,
+  spokenDigits,
+  useSpeechOutput,
+  useVoicePreference,
+  vocabularyOf,
+  VoiceInput as VoiceButton,
+} from "@healthcare/voice";
+import { dictateSpeech, transcribeSpeech, voiceEngine } from "@/app/(staff)/voice-actions";
 
 let engineRequest: Promise<"server" | "browser"> | null = null;
 
@@ -73,4 +83,25 @@ export function heardAsCommand(heard: string): string {
 /** Which of `count` listed results a heard phrase chooses ("two", "the second one"), or null when it is not a choice. */
 export function chooseByVoice(heard: string, count: number): number | null {
   return chosenOption(heard, count);
+}
+
+async function dictateOnServer(recording: { audio: string; mimeType: string; language: string }): Promise<string> {
+  const result = await dictateSpeech(recording as Parameters<typeof dictateSpeech>[0]);
+  if (!result.ok) throw new Error(result.message);
+  return result.data.text;
+}
+
+/**
+ * Dictation into a text field. Offered only when the organization has its own speech server: clinical words are never
+ * sent to a browser company's recognition, so with the browser engine nothing is shown.
+ */
+export function DictationButton(props: Omit<React.ComponentProps<typeof DictateButton>, "transcribe">) {
+  const engine = useVoiceEngine();
+  if (engine !== "server") return null;
+  return <DictateButton {...props} transcribe={dictateOnServer} />;
+}
+
+/** Dictated words placed in a field at the caret; null when they would not fit (see `insertDictation` in the voice module). */
+export function placeDictation(current: string, selectionStart: number, selectionEnd: number, dictated: string, maxLength: number) {
+  return insertDictation(current, selectionStart, selectionEnd, dictated, maxLength);
 }

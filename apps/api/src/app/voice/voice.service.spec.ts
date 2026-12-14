@@ -49,4 +49,21 @@ describe("VoiceService", () => {
     await expect(service.transcribe(actor, input)).rejects.toMatchObject({ code: "speech_unavailable" });
     expect(recorded[0]?.metadata?.outcome).toBe("unavailable");
   });
+
+  it("dictation keeps a longer text, uses its own prompt and is audited as voice.dictate", async () => {
+    let prompt: string | undefined;
+    const { service, recorded } = setup({
+      configured: true,
+      transcribe: async (i) => {
+        prompt = i.prompt;
+        return { text: "word ".repeat(500) };
+      },
+    });
+    const { text } = await service.dictate(actor, input);
+    expect(text.length).toBeGreaterThan(200);
+    expect(text.length).toBeLessThanOrEqual(4000);
+    expect(prompt).toContain("Clinical note");
+    expect(recorded[0]?.action).toBe("voice.dictate");
+    expect(JSON.stringify(recorded)).not.toContain("word word");
+  });
 });

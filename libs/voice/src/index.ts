@@ -4,6 +4,8 @@
  * wants read. Remove it by deleting this library and the app's one adapter file (docs/architecture/voice.md).
  */
 export { VoiceInput } from "./voice-input";
+export { DictationButton } from "./dictation-button";
+export { applyLayoutWords, insertDictation, type Insertion } from "./dictation";
 export { useSpeechRecognition, PROBLEM_TEXT, type RecognitionProblem, type Transcribe } from "./use-speech-recognition";
 export { useSpeechOutput } from "./use-speech-output";
 export { useVoicePreference } from "./use-voice-preference";

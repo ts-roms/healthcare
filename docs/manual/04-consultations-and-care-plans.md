@@ -460,3 +460,12 @@ plan. The patient's communication preferences apply.
 - [Pharmacy and inventory](09-pharmacy-and-inventory.md) — dispensing prescriptions
 - [Billing](10-billing.md) — consultation charges
 - [Dental](08-dental.md) — dental visits are encounters with a dentist
+
+## Dictating a note
+
+If your organization has its own speech server, a **microphone** appears beside each section of an unsigned consultation note. Select it, speak (for example your examination findings), and stop when you are done: it also stops by itself after a pause of a couple of seconds, or after about 45 seconds. The words are written into that section where your cursor was, and they are **selected** so you can see exactly what was added.
+
+- **Read it and correct it.** The words are transcribed as spoken, never summarised or interpreted, and drug names, doses and Filipino terms may be misheard. Check them before you sign.
+- Say "new line" or "new paragraph" for a line break. Punctuation is added automatically.
+- Dictating saves nothing: save and sign the note as usual. A signed note has no microphone; use an amendment.
+- Without a speech server of your own the microphone is not shown here: clinical words are never sent to your browser's speech service. Ask your administrator.

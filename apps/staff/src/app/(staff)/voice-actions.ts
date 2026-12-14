@@ -23,3 +23,10 @@ export async function transcribeSpeech(input: z.input<typeof spokenSchema>): Pro
   if (!parsed.success) return { ok: false, message: "That recording could not be read. Try again." };
   return actionResult(() => api<{ text: string }>("/voice/transcribe", { method: "POST", body: parsed.data }));
 }
+
+/** A clip dictated into a consultation note: the API (needs `encounter.write`) has the organization's own server turn it into words. */
+export async function dictateSpeech(input: z.input<typeof spokenSchema>): Promise<ActionResult<{ text: string }>> {
+  const parsed = spokenSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "That recording could not be read. Try again." };
+  return actionResult(() => api<{ text: string }>("/voice/dictate", { method: "POST", body: parsed.data }));
+}

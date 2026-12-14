@@ -3,6 +3,7 @@
 import * as React from "react";
 import { recognitionConstructor, type Recognition } from "./speech-types";
 import { blobToBase64, recordingSupported, recordUntilQuiet, type Recording } from "./recorder";
+import type { EndOfSpeechOptions } from "./end-of-speech";
 import { cleanTranscript } from "./transcript";
 
 export type RecognitionProblem = "denied" | "no-speech" | "no-microphone" | "network" | "failed";
@@ -32,7 +33,21 @@ export type Transcribe = (recording: { audio: string; mimeType: string; language
  * only, until a quiet moment — and the application's own speech server turns it into words, so the audio never goes to a
  * browser company. Either way `onHeard` is called once with the final words, cleaned. This module keeps nothing of the audio.
  */
-export function useSpeechRecognition({ language, onHeard, transcribe }: { language: string; onHeard: (heard: string) => void; transcribe?: Transcribe }) {
+export function useSpeechRecognition({
+  language,
+  onHeard,
+  transcribe,
+  recording: recordingOptions,
+  keepLayout = false,
+}: {
+  language: string;
+  onHeard: (heard: string) => void;
+  transcribe?: Transcribe;
+  /** When a recording stops (server engine only); a note's dictation waits longer than a question. */
+  recording?: EndOfSpeechOptions;
+  /** Keep line breaks and length in what is heard (dictation) instead of cleaning it into one short question. */
+  keepLayout?: boolean;
+}) {
   const [supported, setSupported] = React.useState(false);
   const [listening, setListening] = React.useState(false);
   const [transcribing, setTranscribing] = React.useState(false);
@@ -61,7 +76,7 @@ export function useSpeechRecognition({ language, onHeard, transcribe }: { langua
     setInterim("");
     let current: Recording;
     try {
-      current = await recordUntilQuiet();
+      current = await recordUntilQuiet(recordingOptions);
     } catch (error) {
       setProblem(
         (error as { name?: string }).name === "NotFoundError" ? "no-microphone" : (error as { name?: string }).name === "NotAllowedError" ? "denied" : "failed",
@@ -81,7 +96,8 @@ export function useSpeechRecognition({ language, onHeard, transcribe }: { langua
     if (!send) return;
     setTranscribing(true);
     try {
-      const text = cleanTranscript(await send({ audio: await blobToBase64(outcome.blob), mimeType: outcome.mimeType, language }));
+      const heard = await send({ audio: await blobToBase64(outcome.blob), mimeType: outcome.mimeType, language });
+      const text = keepLayout ? heard.replace(/[ \t]+/g, " ").trim() : cleanTranscript(heard);
       if (text) onHeardRef.current(text);
       else setProblem("no-speech");
     } catch {
@@ -89,7 +105,7 @@ export function useSpeechRecognition({ language, onHeard, transcribe }: { langua
     } finally {
       setTranscribing(false);
     }
-  }, [language]);
+  }, [language, recordingOptions, keepLayout]);
 
   const startBrowser = React.useCallback(() => {
     const Ctor = recognitionConstructor();
