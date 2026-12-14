@@ -8,7 +8,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, s
 import { findPatientsForCommand } from "@/app/(staff)/command-actions";
 import { chooseByVoice, heardAsCommand, VoiceInput } from "./voice-slot";
 import { todayIn } from "@/lib/clinic-mapping";
-import { commandItems, commandScreens, parseCommand, type CommandGroup, type CommandItem, type CommandPatient } from "@/lib/command-bar";
+import { commandItems, commandScreens, parseCommand, screenToOpen, type CommandGroup, type CommandItem, type CommandPatient } from "@/lib/command-bar";
 
 const GROUP_ICON: Record<CommandGroup, typeof SearchIcon> = { Patients: UserRoundIcon, Screens: LayoutGridIcon, Help: BookOpenIcon, Search: SearchIcon };
 
@@ -160,8 +160,12 @@ export function CommandBar({
                 const chosen = voiceMode ? chooseByVoice(heard, Math.min(items.length, VOICE_NUMBERED)) : null;
                 const item = chosen === null ? undefined : items[chosen];
                 if (item) return go(item);
+                // A screen named plainly ("open billing") is opened at once; a patient, a day or an unclear name is listed to choose from.
+                const words = heardAsCommand(heard);
+                const target = screenToOpen(parseCommand(words, todayIn(timeZone ?? "Asia/Manila"), screens), screens);
+                if (target) return go({ id: `screen:${target.href}`, group: "Screens", label: target.label, href: target.href });
                 setVoiceMode(true);
-                setText(heardAsCommand(heard));
+                setText(words);
                 setActive(0);
               }}
               className="shrink-0"

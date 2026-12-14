@@ -184,6 +184,9 @@ const KEYWORDS: Record<string, string[]> = {
   "/laboratory": ["lab", "labs"],
   "/laboratory/worklist": ["lab", "workbench"],
   "/billing": ["cashier", "bayad", "payments"],
+  "/billing/reports": ["billing reports"],
+  "/management": ["reports", "analytics", "figures"],
+  "/management/reports": ["scheduled reports"],
   "/pharmacy": ["dispense", "dispensing", "medicines", "gamot"],
   "/inventory": ["stock", "supplies"],
   "/communications": ["sms", "texts", "emails", "sent"],
@@ -257,6 +260,13 @@ const FILLERS = new Set([
   "my",
   "please",
   "pls",
+  "open",
+  "go",
+  "show",
+  "take",
+  "launch",
+  "buksan",
+  "punta",
   "sa",
   "ng",
   "ni",
@@ -429,6 +439,28 @@ export function parseCommand(text: string, today: string, screens: readonly Comm
   const words = rest.map((t) => t.word).filter((w) => !FILLERS.has(w));
   const nameWords = rest.slice(start, end).filter((t) => !FILLERS.has(t.word) && !isScreenWord(t.word, screens));
   return { words, verb, date, patientQuery: nameWords.map((t) => t.typed).join(" ") };
+}
+
+/**
+ * The one screen a spoken phrase plainly names ("open billing", "reports"), or null when it is not clear: the phrase must
+ * be only a screen's name (no patient, no day), and exactly one screen must have that name, or, failing that, be the only one
+ * found by all of the words. Opening a screen shows no patient data, so this may open it without a further choice.
+ */
+export function screenToOpen(parsed: ParsedCommand, screens: readonly CommandScreen[]): CommandScreen | null {
+  if (parsed.patientQuery || parsed.date || parsed.words.length === 0) return null;
+  const spoken = new Set(parsed.words);
+  const named = screens.filter((s) => {
+    const own = new Set(labelWords(s.label));
+    return own.size === spoken.size && [...own].every((w) => spoken.has(w));
+  });
+  if (named.length === 1) return named[0]!;
+  if (named.length > 1) return null;
+  const phrase = parsed.words.join(" ");
+  const byKeyword = screens.filter((s) => s.keywords.some((k) => labelWords(k).join(" ") === phrase));
+  if (byKeyword.length === 1) return byKeyword[0]!;
+  if (byKeyword.length > 1 || parsed.words.length < 2) return null;
+  const all = screens.filter((s) => parsed.words.every((w) => screenWords(s).some((sw) => finds(w, sw))));
+  return all.length === 1 ? all[0]! : null;
 }
 
 /** The screens the words find, best first: the most words found, then a label starting with the first word, then the shorter label. */

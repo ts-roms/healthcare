@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandItems, commandScreens, parseCommand, rankScreens, type CommandPatient } from "./command-bar";
+import { commandItems, commandScreens, parseCommand, rankScreens, screenToOpen, type CommandPatient } from "./command-bar";
 
 // Friday 20 November 2026.
 const TODAY = "2026-11-20";
@@ -166,5 +166,27 @@ describe("items", () => {
 
   it("offers nothing a person may not open", () => {
     expect(items("lab verify", [], RECEPTION).filter((i) => i.href.startsWith("/laboratory"))).toEqual([]);
+  });
+});
+
+describe("a screen named plainly is opened by voice", () => {
+  const MANAGER = [...RECEPTION, "billing.report.read", "management.dashboard.read"];
+  const open = (text: string, permissions = MANAGER) => screenToOpen(parse(text, permissions), screensFor(permissions))?.href ?? null;
+
+  it("opens billing for 'billing', 'open billing' and 'go to billing'", () => {
+    expect(open("billing")).toBe("/billing");
+    expect(open("open billing")).toBe("/billing");
+    expect(open("go to billing")).toBe("/billing");
+  });
+  it("opens the management reports for 'reports', and the billing report for 'billing reports'", () => {
+    expect(open("reports")).toBe("/management");
+    expect(open("open reports")).toBe("/management");
+    expect(open("billing reports")).toBe("/billing/reports");
+  });
+  it("opens nothing when a patient or a day is named, or the person may not open the screen", () => {
+    expect(open("billing Reyes")).toBeNull();
+    expect(open("appointments friday")).toBeNull();
+    expect(open("reports", ["patient.search"])).toBeNull();
+    expect(open("open billing", ["patient.search"])).toBeNull();
   });
 });
