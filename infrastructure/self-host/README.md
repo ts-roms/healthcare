@@ -3,15 +3,15 @@
 The platform runs on the organization's own server from container images: no source code is installed. One Docker
 Compose file starts everything; only an HTTPS proxy (Caddy) is reachable from outside.
 
-| Service                                        | Image                                  | Purpose                                                       |
-| ---------------------------------------------- | -------------------------------------- | ------------------------------------------------------------- |
-| `api`                                          | `healthcare-api`                       | The API (also runs migrations and the first set-up)           |
-| `notification-worker`, `integration-worker`    | `healthcare-notification-worker`, `…-integration-worker` | Text, email and push notices; outbound exchanges (PhilHealth) |
-| `staff`, `portal`                              | `healthcare-staff`, `healthcare-portal` | The staff app and MyHealth for patients                      |
-| `kiosk` (optional)                             | `healthcare-kiosk`                     | Patient self-service kiosk                                    |
-| `postgres`, `redis`, `object-storage`, `clamav` | public images                         | Database, queues, document storage, malware scanning of uploads |
-| `speech` (optional)                            | `speaches` (public image)              | Speech recognition for voice, on this server                  |
-| `caddy`                                        | public image                           | HTTPS for the three addresses; the only published ports       |
+| Service                                         | Image                                                    | Purpose                                                         |
+| ----------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `api`                                           | `healthcare-api`                                         | The API (also runs migrations and the first set-up)             |
+| `notification-worker`, `integration-worker`     | `healthcare-notification-worker`, `…-integration-worker` | Text, email and push notices; outbound exchanges (PhilHealth)   |
+| `staff`, `portal`                               | `healthcare-staff`, `healthcare-portal`                  | The staff app and MyHealth for patients                         |
+| `kiosk` (optional)                              | `healthcare-kiosk`                                       | Patient self-service kiosk                                      |
+| `postgres`, `redis`, `object-storage`, `clamav` | public images                                            | Database, queues, document storage, malware scanning of uploads |
+| `speech` (optional)                             | `speaches` (public image)                                | Speech recognition for voice, on this server                    |
+| `caddy`                                         | public image                                             | HTTPS for the three addresses; the only published ports         |
 
 ## What you need
 
