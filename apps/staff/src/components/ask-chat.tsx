@@ -11,6 +11,7 @@ import { answerInChat, askInChat, type AskChatExample, type AskChatReply, loadAs
 import { ASK_HOME } from "@/lib/assistant-ask";
 import { AssistantMark } from "./assistant-mark";
 import { NextLink } from "./next-link";
+import { correctWord, mishearingsFor, useVoiceAnswers, VoiceInput } from "./voice-slot";
 
 type ChatMessage = { id: number; from: "you"; text: string } | { id: number; from: "ask"; reply: AskChatReply };
 /** The examples: not asked for yet, on their way, loaded, or not loaded (asked for again at the next opening). */
@@ -40,6 +41,11 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
   const [pending, startTransition] = React.useTransition();
   const nextId = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  // Voice: the words heard wait in the box for the person to check and send; an answer to a spoken question is read aloud.
+  const { speakAnswer, cancel: stopSpeaking } = useVoiceAnswers();
+  const byVoice = React.useRef(false);
+  const [heard, setHeard] = React.useState<string | null>(null);
+  const [hearing, setHearing] = React.useState<string | null>(null);
 
   // An answer's link opens another screen: the panel closes there and the conversation waits for the next opening.
   const [shownOn, setShownOn] = React.useState(pathname);
@@ -65,12 +71,14 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
   };
 
   /** Shows what was asked as the person's message, then Ask's reply. */
-  const ask = (said: string, send: () => Promise<AskChatReply>, typed = false) => {
+  const ask = (said: string, send: () => Promise<AskChatReply>, typed = false, spoken = false) => {
     if (pending) return;
+    stopSpeaking();
     add({ from: "you", text: said });
     startTransition(async () => {
       const reply = await send().catch(() => COULD_NOT_REACH);
       add({ from: "ask", reply });
+      if (spoken && reply.kind === "answer" && reply.answer.status === "answered") speakAnswer(reply.answer.sentence);
       // Not recognised: the words go back in the box so the question can be asked another way.
       if (typed && reply.kind === "unrecognised") setText(said);
       inputRef.current?.focus();
@@ -81,9 +89,22 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
     event.preventDefault();
     const said = text.trim();
     if (!said || pending || !facilityName) return;
+    const spoken = byVoice.current;
+    byVoice.current = false;
     setText("");
-    ask(said, () => askInChat(said), true);
+    setHeard(null);
+    ask(said, () => askInChat(said), true, spoken);
   };
+
+  /** What the microphone heard goes into the box, never straight to the question reader: it is checked first. */
+  const onHeard = (words: string) => {
+    byVoice.current = true;
+    setText(words);
+    setHeard(words);
+    inputRef.current?.focus();
+  };
+  const examplePhrases = Array.isArray(examples) ? examples.flatMap((e) => [e.text, e.title]) : [];
+  const fixes = heard ? mishearingsFor(heard, examplePhrases) : [];
 
   const askExample = (example: AskChatExample) =>
     ask(example.text, () => answerInChat({ questionId: example.questionId, period: example.period, compare: example.compare }));
@@ -194,17 +215,43 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
               aria-label="Question for Ask"
               aria-describedby="ask-chat-hint"
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                byVoice.current = false;
+                setHeard(null);
+                setText(event.target.value);
+              }}
               maxLength={200}
               autoComplete="off"
               disabled={!facilityName}
-              placeholder="e.g. No-shows last week"
+              placeholder={hearing !== null ? (hearing ? `Hearing: ${hearing}` : "Listening…") : "e.g. No-shows last week"}
               className="h-10 flex-1"
             />
+            <VoiceInput onHeard={onHeard} onListening={setHearing} disabled={pending || !facilityName} showSpeakToggle className="shrink-0" />
             <Button type="submit" size="icon" className="size-10" aria-label="Send" disabled={pending || !text.trim() || !facilityName}>
               <ArrowUpIcon aria-hidden />
             </Button>
           </div>
+          {heard ? (
+            <p className="text-meta" role="status">
+              Heard: <span className="font-medium">{text}</span>. Check it, then send.
+              {fixes.map((f) => (
+                <Button
+                  key={f.heard}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-1 ml-1.5 h-6 rounded-full px-2 text-meta"
+                  onClick={() => {
+                    const next = correctWord(text, f.heard, f.meant);
+                    setText(next);
+                    setHeard(next);
+                  }}
+                >
+                  Did you mean “{f.meant}”?
+                </Button>
+              ))}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-meta text-muted-foreground">
             <p id="ask-chat-hint">Figures, never patients. Your words are read and dropped.</p>
             {/* The whole page: saved questions, and answers for all facilities. */}

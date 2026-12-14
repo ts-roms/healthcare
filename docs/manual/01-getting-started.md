@@ -324,3 +324,13 @@ Many error messages end with "(ref xxxxxxxx)". Give that reference to your admin
 - [Patient portal (MyHealth)](12-patient-portal.md)
 - [Administration](13-administration.md)
 - [Glossary and FAQ](14-glossary-and-faq.md)
+
+## Asking by voice
+
+In Chrome and Edge, a **microphone** button appears beside the question box of **Ask** (the round Ask button at the bottom-right corner) and in the **Go to** box (Ctrl+K). The first time, a short note explains that your browser's own speech service handles the audio and may send it to the browser's company, so speak only questions about figures, never a patient's name or details; choose English or Filipino and select **Understood, start**, then allow the microphone when the browser asks.
+
+1. Select the microphone and speak, for example "no-shows last week". It stops when you stop speaking; select it again to stop sooner.
+2. What was heard appears in the box (**Heard: …**). If a word looks mis-heard, a **Did you mean…?** button offers the word the questions use. Check it, then send. Nothing is asked until you send it.
+3. An answer to a question you spoke is also read aloud (the sentence, never a patient). Use the speaker button to turn this off.
+
+The microphone does not appear when your browser has no speech recognition: type the question instead.

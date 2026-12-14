@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { BookOpenIcon, CommandIcon, LayoutGridIcon, SearchIcon, UserRoundIcon } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, searchManual, type ManualSection } from "@healthcare/ui/primitives";
 import { findPatientsForCommand } from "@/app/(staff)/command-actions";
+import { VoiceInput } from "./voice-slot";
 import { todayIn } from "@/lib/clinic-mapping";
 import { commandItems, commandScreens, parseCommand, type CommandGroup, type CommandItem, type CommandPatient } from "@/lib/command-bar";
 
@@ -144,6 +145,14 @@ export function CommandBar({
                 setActive(0);
               }}
               onKeyDown={onKeyDown}
+            />
+            {/* What was heard fills the box like typing: results appear and nothing opens until one is chosen. */}
+            <VoiceInput
+              onHeard={(heard) => {
+                setText(heard);
+                setActive(0);
+              }}
+              className="shrink-0"
             />
           </div>
           <div id={listId} role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto p-2">

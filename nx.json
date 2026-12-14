@@ -49,7 +49,16 @@
     },
     {
       "plugin": "@nx/js/typescript",
-      "exclude": ["apps/staff/**/*", "apps/portal/**/*", "apps/kiosk/**/*", "apps/e2e/**/*", "libs/ui/**/*", "libs/domain/**/*", "libs/web-session/**/*"],
+      "exclude": [
+        "apps/staff/**/*",
+        "apps/portal/**/*",
+        "apps/kiosk/**/*",
+        "apps/e2e/**/*",
+        "libs/ui/**/*",
+        "libs/domain/**/*",
+        "libs/web-session/**/*",
+        "libs/voice/**/*"
+      ],
       "options": {
         "typecheck": {
           "targetName": "typecheck"

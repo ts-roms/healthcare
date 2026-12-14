@@ -13,6 +13,7 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@healthcare/domain": "workspace:*",
     "@healthcare/ui": "workspace:*",
+    "@healthcare/voice": "workspace:*",
     "@healthcare/web-session": "workspace:*",
     "@hookform/resolvers": "^5.9.1",
     "jsqr": "^1.4.0",

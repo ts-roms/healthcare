@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
-  transpilePackages: ["@healthcare/ui", "@healthcare/domain"],
+  transpilePackages: ["@healthcare/ui", "@healthcare/domain", "@healthcare/voice"],
   experimental: {
     // Policy for `next upgrade --agent` and the upgrade reminders of `next dev` / `next build`: security advisories only
     // (also the default; set explicitly by the 16.4.3 → 16.4.6 security upgrade).
