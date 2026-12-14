@@ -31,9 +31,11 @@ RUN pnpm dlx esbuild@0.28.2 tools/db/migrate.ts tools/db/seed.ts tools/db/seed-d
       --bundle --platform=node --target=node22 --format=cjs --minify --legal-comments=none \
       --external:@node-rs/argon2 --external:pg-native --outdir=/out/tools/db
 # The shared @healthcare/* libraries are compiled into each bundle: drop them from the generated package.json, so the
-# image installs only the npm packages the bundle loads (installing them would copy their source in).
+# image installs only the npm packages the bundle loads (installing them would copy their source in). Then add the
+# packages Nx missed (complete-runtime-deps.cjs).
 RUN for app in api notification-worker integration-worker; do \
       node -e 'const f=process.argv[1],p=require(f);for(const k of ["dependencies","devDependencies","optionalDependencies","peerDependencies"]){for(const n of Object.keys(p[k]||{})){if(n.startsWith("@healthcare/"))delete p[k][n];}}delete p.devDependencies;require("fs").writeFileSync(f,JSON.stringify(p,null,2));' "/repo/apps/$app/dist/package.json"; \
+      node infrastructure/self-host/complete-runtime-deps.cjs "/repo/apps/$app/dist" /repo/package.json; \
     done
 # Source maps embed the original source: remove them here, before anything is copied into an image.
 RUN find apps -type f -name '*.map' -not -path '*/node_modules/*' -delete
