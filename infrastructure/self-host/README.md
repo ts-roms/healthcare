@@ -105,20 +105,21 @@ recognition is used, which may send audio to the browser's company. To keep audi
 
 1. In `.env` set `SPEECH_URL=http://speech:8000` (`generate-env.sh` already filled in `SPEECH_API_KEY`; `SPEECH_MODEL`
    defaults to `Systran/faster-whisper-small`, which handles English and Filipino).
-2. Start it with `docker compose --profile voice up -d`. The first start downloads the model into the `speech-models`
-   volume (a few minutes; the server needs outbound internet once, then not again). Watch it with
-   `docker compose logs -f speech`: the container exits if the model cannot be fetched.
+2. Start it with `docker compose --profile voice up -d`. The image is large (about 3 GB). Once the server is ready, the
+   one-off `speech-model` service asks it to download the model into the `speech-models` volume (a few minutes; the
+   server needs outbound internet once, then not again). Watch it with `docker compose logs -f speech-model`: it ends
+   with "ready", or shows why the model could not be fetched.
 3. In the staff app, voice now says the audio goes to your own speech server, and dictation into consultation notes
    appears (it is offered only with your own server).
 
 Notes:
 
 - The service has no published port; only the API reaches it, with the key. Do not publish it.
-- This image is the CPU build (`SPEECH_IMAGE` overrides it, e.g. a CUDA build on a machine with a GPU). Speaches' own
-  documentation gives no memory or speed figures, and the settings here (`PRELOAD_MODELS` as a JSON list, the model
-  cache path) follow its documented defaults but were not run on a real server by the vendor: check the first start and
-  record a few phrases to measure it (`docs/runbooks/voice-evaluation.md`) before staff rely on it. If answers are slow,
-  raise `SPEECH_TIMEOUT_MS` or choose a smaller model; if they are wrong, a larger one.
+- This image is the CPU build (`SPEECH_IMAGE` overrides it, e.g. a CUDA build on a machine with a GPU). Speaches'
+  documentation gives no memory or speed figures. Tried once here: a 3-second spoken question was transcribed in about
+  3.5 seconds on a desktop CPU with the `small` model, and the first request after start about 11 seconds while the model
+  loads. Record a few phrases of your own to measure it (`docs/runbooks/voice-evaluation.md`) before staff rely on it. If
+  answers are slow, raise `SPEECH_TIMEOUT_MS` or choose a smaller model; if they are wrong, a larger one.
 - `latest-cpu` follows the project's newest release: set `SPEECH_IMAGE` to a specific tag once you have validated one.
 - Without `--profile voice` nothing changes: `SPEECH_URL` stays empty.
 

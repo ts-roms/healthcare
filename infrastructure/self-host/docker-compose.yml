@@ -97,20 +97,34 @@ services:
 
   # Speech recognition on this server (optional): `docker compose --profile voice up -d`, with SPEECH_URL=http://speech:8000.
   # Speaches, an OpenAI-compatible server over faster-whisper: audio never leaves this network. Reachable only from the
-  # API (no published port). CPU image; models are downloaded once, at first start, into the volume.
+  # API (no published port). CPU image; models are kept in the volume.
   speech:
     image: ${SPEECH_IMAGE:-ghcr.io/speaches-ai/speaches:latest-cpu}
     restart: *restart
     profiles: [voice]
     environment:
-      # Every request must carry the key (the API sends SPEECH_API_KEY).
+      # Every request, the health check included, must carry the key (the API sends SPEECH_API_KEY).
       API_KEY: ${SPEECH_API_KEY:-}
-      # Downloaded at start-up; the container exits if one cannot be fetched (see its logs).
-      PRELOAD_MODELS: '["${SPEECH_MODEL:-Systran/faster-whisper-small}"]'
       # No demo web page on a clinical server.
       ENABLE_UI: "false"
       LOG_LEVEL: info
     volumes: [speech-models:/home/ubuntu/.cache/huggingface/hub]
+
+  # One-off: asks the speech server to download SPEECH_MODEL once it is ready (it keeps no model until asked; the
+  # download needs outbound internet and is skipped when the model is already in the volume). Its logs show the result.
+  speech-model:
+    image: ${SPEECH_IMAGE:-ghcr.io/speaches-ai/speaches:latest-cpu}
+    profiles: [voice]
+    depends_on: [speech]
+    restart: "no"
+    environment:
+      API_KEY: ${SPEECH_API_KEY:-}
+      MODEL: ${SPEECH_MODEL:-Systran/faster-whisper-small}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until curl -sf -H "Authorization: Bearer $$API_KEY" http://speech:8000/health > /dev/null; do sleep 2; done
+        curl -sf -X POST -H "Authorization: Bearer $$API_KEY" "http://speech:8000/v1/models/$$MODEL" && echo " ready"
 
   # ---- one-off: migrations, then the restricted login role --------------------------------------------------------------
   migrate:
