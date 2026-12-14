@@ -98,6 +98,29 @@ describe("assistant voice commands", () => {
     expect((await auditRows(ctx.pool, "action = 'assistant.voice-command.update'")).length).toBe(2);
   });
 
+  it("a report downloads as one CSV of its questions, asked as the caller and audited without figures", async () => {
+    const list = (await api(admin).get("/assistant/voice-commands").expect(200)).body as Array<{ id: string; phrase: string; kind: string }>;
+    const reportId = list.find((c) => c.kind === "report")!.id;
+    const before = (await auditRows(ctx.pool, "action = 'assistant.ask'")).length;
+    const res = await api(admin).get(`/assistant/voice-commands/${reportId}/export`).expect(200);
+    expect(res.headers["content-type"]).toContain("text/csv");
+    expect(res.headers["content-disposition"]).toMatch(/inventory-report-\d{4}-\d{2}-\d{2}\.csv/);
+    const lines = res.text.trim().split("\r\n");
+    expect(lines[0]).toBe("Report,Question,Period,Compared with,Scope,Status,Figure,Value,Previous,Change");
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.slice(1).every((l) => l.startsWith("Inventory report,"))).toBe(true);
+    expect(res.text).toContain("Low stock");
+    expect(res.text).toContain("Expiring stock");
+    // Each question was asked and audited as in the Ask chat; the export itself is audited with outcomes, never figures.
+    expect((await auditRows(ctx.pool, "action = 'assistant.ask'")).length).toBeGreaterThan(before);
+    const exported = await auditRows(ctx.pool, "action = 'assistant.voice-command.export'");
+    expect(exported).toHaveLength(1);
+    // A screen command is not a report; a person who may not ask cannot download one.
+    const screenId = list.find((c) => c.kind === "screen")!.id;
+    await api(admin).get(`/assistant/voice-commands/${screenId}/export`).expect(404);
+    await api(noAsk).get(`/assistant/voice-commands/${reportId}/export`).expect(403);
+  });
+
   it("another organization neither sees nor changes them", async () => {
     expect((await api(stranger, other.facilityId).get("/assistant/voice-commands").expect(200)).body).toEqual([]);
     const list = (await api(admin).get("/assistant/voice-commands/manage").expect(200)).body as Array<{ id: string }>;

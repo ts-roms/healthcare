@@ -397,8 +397,13 @@ screen list holds it. Reports run in the Ask chat; screens in the Go to box (typ
 (`assistant.ask`, active ones), `GET /assistant/voice-commands/manage`, `POST`, `PUT /:id` with `expectedVersion`
 (`assistant.configure`; audited `assistant.voice-command.create|update` with phrase, kind and number of steps, never figures). A phrase is
 unique among the active commands of an organization; a command is switched off, not deleted. No new permission. Integration test
-`apps/api/test/assistant-voice-commands.int.spec.ts`, journey step in `apps/e2e/tests/37-voice.journey.ts`. Not built: exporting a report as
-CSV or PDF, patient lists (a patient report would need its own permission, audit per patient and compliance review), per-person phrases.
+`apps/api/test/assistant-voice-commands.int.spec.ts`, journey step in `apps/e2e/tests/37-voice.journey.ts`. **CSV export:** `GET /assistant/voice-commands/:id/export` (`assistant.ask`, facility required, 6 a minute per person) asks the
+report's questions as the caller through `AskService.answer` (so each keeps its own permissions, withheld wording and `assistant.ask`
+audit) and writes one CSV with `toCsv` (formula-safe; columns Report, Question, Period, Compared with, Scope, Status, Figure, Value,
+Previous, Change; a withheld or unavailable question is one row saying so); audited `assistant.voice-command.export` with the
+command and each question's outcome, never figures. A link follows a report in the Ask chat and sits beside each active report on the
+commands page; the staff route is `/assistant/voice-commands/[id]/export`. The file asks the figures again, so it can differ from the
+answers on screen if the records changed. Not built: PDF export, patient lists (a patient report would need its own permission, audit per patient and compliance review), per-person phrases.
 
 ## Integration points and limits
 

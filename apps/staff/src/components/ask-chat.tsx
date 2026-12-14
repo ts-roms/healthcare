@@ -15,7 +15,12 @@ import { AssistantMark } from "./assistant-mark";
 import { NextLink } from "./next-link";
 import { heardAsQuestion, useVoiceAnswers, useVoiceAutoSend, VoiceInput } from "./voice-slot";
 
-type ChatMessage = { id: number; from: "you"; text: string } | { id: number; from: "ask"; reply: AskChatReply };
+type ChatMessageBody =
+  | { from: "you"; text: string }
+  | { from: "ask"; reply: AskChatReply }
+  /** After a report command: the link that downloads the same figures as a CSV. */
+  | { from: "download"; commandId: string; title: string };
+type ChatMessage = ChatMessageBody & { id: number };
 /** The examples: not asked for yet, on their way, loaded, or not loaded (asked for again at the next opening). */
 type ExamplesState = AskChatExample[] | "loading" | "failed" | null;
 
@@ -78,7 +83,7 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
     }
   };
 
-  const add = (message: { from: "you"; text: string } | { from: "ask"; reply: AskChatReply }) => {
+  const add = (message: ChatMessageBody) => {
     const id = nextId.current++;
     setMessages((current) => [...current, { ...message, id }].slice(-MAX_MESSAGES));
   };
@@ -108,6 +113,7 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
         const reply = await answerInChat({ questionId: step.questionId, period: step.period, compare: step.compare }).catch(() => COULD_NOT_REACH);
         add({ from: "ask", reply });
       }
+      add({ from: "download", commandId: command.id, title: command.title });
       inputRef.current?.focus();
     });
   };
@@ -239,6 +245,19 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
             messages.map((message) =>
               message.from === "you" ? (
                 <YourMessage key={message.id} text={message.text} />
+              ) : message.from === "download" ? (
+                <AskMessage key={message.id}>
+                  <Bubble>
+                    <a
+                      href={`/assistant/voice-commands/${message.commandId}/export`}
+                      download
+                      className="font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      Download {message.title} as CSV
+                    </a>
+                    <span className="text-meta text-muted-foreground">The figures are asked again for the file, with your own permissions.</span>
+                  </Bubble>
+                </AskMessage>
               ) : (
                 <AskMessage key={message.id}>
                   <Reply id={message.id} reply={message.reply} examples={examples} disabled={pending} onAsk={ask} onPick={askExample} />

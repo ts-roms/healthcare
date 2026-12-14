@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, StreamableFile } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { type Actor, CurrentActor, RequirePermissions } from "@healthcare/core";
+import { type Actor, CurrentActor, RequireFacility, RequirePermissions } from "@healthcare/core";
+import { RateLimitPerPerson } from "../../rate-limit.guard";
 import { VoiceCommandDto, VoiceCommandUpdateDto } from "./voice-command.dto";
 import { VoiceCommandService } from "./voice-command.service";
 
@@ -26,6 +27,16 @@ export class VoiceCommandController {
   @ApiOperation({ summary: "Every command, switched off ones included" })
   all(@CurrentActor() actor: Actor) {
     return this.commands.all(actor);
+  }
+
+  @Get(":id/export")
+  @RequireFacility()
+  @RequirePermissions("assistant.ask")
+  @RateLimitPerPerson(6)
+  @ApiOperation({ summary: "A report command's figures as a CSV: its questions asked as the caller, with their own permissions (audited)" })
+  async export(@CurrentActor() actor: Actor, @Param("id", ParseUUIDPipe) id: string): Promise<StreamableFile> {
+    const { filename, body } = await this.commands.exportCsv(actor, id);
+    return new StreamableFile(body, { type: "text/csv; charset=utf-8", disposition: `attachment; filename="${filename}"`, length: body.length });
   }
 
   @Post()

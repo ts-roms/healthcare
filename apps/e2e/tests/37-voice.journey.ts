@@ -163,11 +163,17 @@ test("an administrator defines a report and a screen command; staff run them by 
   await expect(log.getByText("You:")).toHaveCount(1);
   await expect(log).toContainText("Low stock");
   await expect(log).toContainText("Expiring stock");
-  await chat
-    .getByRole("button", { name: "Close" })
-    .first()
-    .click()
-    .catch(() => undefined);
+
+  // The same figures as a CSV file, asked again with the person's own permissions.
+  const link = chat.getByRole("link", { name: "Download Inventory report as CSV" });
+  await expect(link).toBeVisible();
+  const [download] = await Promise.all([admin.waitForEvent("download"), link.click()]);
+  expect(download.suggestedFilename()).toMatch(/^inventory-report-\d{4}-\d{2}-\d{2}\.csv$/);
+  const { readFile } = await import("node:fs/promises");
+  const csv = await readFile((await download.path())!, "utf-8");
+  expect(csv.split("\r\n")[0]).toBe("Report,Question,Period,Compared with,Scope,Status,Figure,Value,Previous,Change");
+  expect(csv).toContain("Inventory report,Low stock,");
+  expect(csv).toContain("Inventory report,Expiring stock,");
 
   // Typed in the Go to box, the screen phrase opens its screen.
   await admin.goto("/");

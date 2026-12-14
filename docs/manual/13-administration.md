@@ -615,7 +615,7 @@ example "inventory report" or "cashier". A report is a short list of Ask's quest
 A phrase is matched as typed or said, with or without "open" in front. A screen command opens only for people who may open that screen. A report asks each
 question as the person who asked, so someone without access to revenue is told so and still gets the other figures. A phrase made only of numbers is refused,
 because numbers are read as patient numbers. **Change** edits a command; **Switch off** hides it and frees its phrase (nothing is deleted, and every change is in
-the audit log). Reports run in the Ask chat (the round Ask button), screens in the Go to box.
+the audit log). Reports run in the Ask chat (the round Ask button), screens in the Go to box. After a report, the chat offers **Download … as CSV**, and each active report on this page has a **Download CSV** link: the file holds the same figures, asked again with the permissions of the person who downloads it (so a figure they may not see is left out and says so), and every download is recorded in the audit log.
 
 The rules, and the screen each speaks on:
 

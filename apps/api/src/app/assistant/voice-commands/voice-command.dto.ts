@@ -26,8 +26,10 @@ const fields = z.object({
 
 /** A screen command names its screen and no questions; a report names one to six questions and no screen. */
 const rule = (value: z.infer<typeof fields>, ctx: z.RefinementCtx) => {
-  if (value.kind === "screen" && (!value.href || (value.steps?.length ?? 0) > 0)) ctx.addIssue({ code: "custom", path: ["href"], message: "A screen command names its screen." });
-  if (value.kind === "report" && (value.href || !value.steps?.length)) ctx.addIssue({ code: "custom", path: ["steps"], message: "A report names one to six questions." });
+  if (value.kind === "screen" && (!value.href || (value.steps?.length ?? 0) > 0))
+    ctx.addIssue({ code: "custom", path: ["href"], message: "A screen command names its screen." });
+  if (value.kind === "report" && (value.href || !value.steps?.length))
+    ctx.addIssue({ code: "custom", path: ["steps"], message: "A report names one to six questions." });
 };
 
 export const voiceCommandSchema = fields.superRefine(rule);

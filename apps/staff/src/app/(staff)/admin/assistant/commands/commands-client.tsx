@@ -59,6 +59,11 @@ export function CommandsClient({ commands, questions, screens }: { commands: Voi
                 </p>
                 <div className="flex items-center gap-2">
                   <Badge variant={c.active ? "success" : "neutral"}>{c.active ? "On" : "Off"}</Badge>
+                  {c.kind === "report" && c.active ? (
+                    <a href={`/assistant/voice-commands/${c.id}/export`} download className="text-table text-primary hover:underline">
+                      Download CSV
+                    </a>
+                  ) : null}
                   <Button type="button" size="sm" variant="outline" onClick={() => setEditing(editing === c.id ? null : c.id)}>
                     {editing === c.id ? "Close" : "Change"}
                   </Button>

@@ -9,10 +9,12 @@ import {
   type Database,
   NotFoundError,
   PgErrorCode,
+  toCsv,
   VersionConflictError,
 } from "@healthcare/core";
 import { and, asc, eq } from "drizzle-orm";
 import { askQuestion } from "../ask/ask-catalogue";
+import { AskService } from "../ask/ask.service";
 import { assistantVoiceCommand, type VoiceCommandStep } from "./voice-command.schema";
 import type { z } from "zod";
 import type { voiceCommandSchema } from "./voice-command.dto";
@@ -49,6 +51,7 @@ export class VoiceCommandService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
+    private readonly ask: AskService,
   ) {}
 
   /** The active commands, for everyone who may ask (the staff app matches what is said against them). */
@@ -123,6 +126,40 @@ export class VoiceCommandService {
         throw new ConflictError("Another command already uses that phrase.", undefined, "phrase_in_use");
       throw error;
     }
+  }
+
+  /**
+   * A report command's figures as one CSV: its questions are asked as the caller (each with its own permissions, withheld
+   * wording and audit, exactly as in the Ask chat) and written one row per figure, with a row saying so when a question's
+   * figures are withheld or unavailable. Counts, amounts and item names only, never a patient. The download is audited
+   * with the command and the outcome of each question, never the figures.
+   */
+  async exportCsv(actor: Actor, id: string): Promise<{ filename: string; body: Buffer }> {
+    const [command] = await this.db
+      .select()
+      .from(assistantVoiceCommand)
+      .where(and(eq(assistantVoiceCommand.id, id), eq(assistantVoiceCommand.organizationId, actor.organizationId), eq(assistantVoiceCommand.active, true)));
+    if (!command || command.kind !== "report") throw new NotFoundError("Report command");
+    const rows: Array<Array<string | number | null>> = [
+      ["Report", "Question", "Period", "Compared with", "Scope", "Status", "Figure", "Value", "Previous", "Change"],
+    ];
+    const outcomes: string[] = [];
+    // One at a time: each is an answer of its own, audited as the Ask chat's are.
+    for (const step of command.steps) {
+      const answer = await this.ask.answer(actor, { questionId: step.questionId, period: step.period, compare: step.compare });
+      outcomes.push(`${step.questionId}:${answer.status}`);
+      const lead = [command.title, answer.question.title, answer.period?.text ?? "", answer.comparison?.text ?? "", answer.scope.name, answer.status];
+      if (answer.status !== "answered" || answer.rows.length === 0) rows.push([...lead, answer.sentence, "", "", ""]);
+      else for (const row of answer.rows) rows.push([...lead, row.label, row.value, row.previous ?? "", row.change?.text ?? ""]);
+    }
+    await this.audit.recordStandalone(actor, {
+      action: "assistant.voice-command.export",
+      resourceType: "assistant_voice_command",
+      resourceId: id,
+      metadata: { phrase: command.phrase, steps: command.steps.length, outcomes },
+    });
+    const slug = command.phrase.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "report";
+    return { filename: `${slug}-${new Date().toISOString().slice(0, 10)}.csv`, body: Buffer.from(toCsv(rows), "utf-8") };
   }
 
   /** The row's values, after the rules the database cannot hold: a number-only phrase, an unknown question, a period the question does not take. */
