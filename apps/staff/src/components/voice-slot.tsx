@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { likelyMishearings, useSpeechOutput, useVoicePreference, vocabularyOf, VoiceInput } from "@healthcare/voice";
+import { chosenOption, likelyMishearings, spokenDigits, useSpeechOutput, useVoicePreference, vocabularyOf, VoiceInput } from "@healthcare/voice";
 
 export { VoiceInput };
 
@@ -33,4 +33,14 @@ export function correctWord(heard: string, from: string, to: string): string {
     .split(" ")
     .map((w) => (w === from ? to : w))
     .join(" ");
+}
+
+/** What was heard, ready to be read as a command: runs of spoken digits become digits ("zero zero four two" → "0042"). */
+export function heardAsCommand(heard: string): string {
+  return spokenDigits(heard);
+}
+
+/** Which of `count` listed results a heard phrase chooses ("two", "the second one"), or null when it is not a choice. */
+export function chooseByVoice(heard: string, count: number): number | null {
+  return chosenOption(heard, count);
 }

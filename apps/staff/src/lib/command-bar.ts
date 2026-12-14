@@ -28,6 +28,8 @@ export interface CommandPatient {
   sex: string;
   age: number;
   status: string;
+  /** YYYY-MM-DD: told apart from a namesake by the birth date, as the patient picker does. */
+  birthDate?: string;
 }
 
 export type CommandGroup = "Patients" | "Screens" | "Help" | "Search";
@@ -449,9 +451,20 @@ function withDate(href: string, date: string): string {
   return `${href}${href.includes("?") ? "&" : "?"}date=${date}`;
 }
 
+const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "12 Mar 1985" from YYYY-MM-DD: the same words in every browser and time zone. */
+function birthDateText(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const month = m ? MONTH_ABBREVIATIONS[Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : date;
+}
+
 function patientDetail(p: CommandPatient): string {
   const sex = p.sex === "male" ? "M" : p.sex === "female" ? "F" : "";
-  return [p.patientNumber, `${p.age}${sex ? ` ${sex}` : ""}`, p.status !== "active" ? p.status : ""].filter(Boolean).join(" · ");
+  return [p.patientNumber, `${p.age}${sex ? ` ${sex}` : ""}`, p.birthDate ? `born ${birthDateText(p.birthDate)}` : "", p.status !== "active" ? p.status : ""]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 const MAX_ITEMS = 12;

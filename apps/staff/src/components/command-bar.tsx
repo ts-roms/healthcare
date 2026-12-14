@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { BookOpenIcon, CommandIcon, LayoutGridIcon, SearchIcon, UserRoundIcon } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, searchManual, type ManualSection } from "@healthcare/ui/primitives";
 import { findPatientsForCommand } from "@/app/(staff)/command-actions";
-import { VoiceInput } from "./voice-slot";
+import { chooseByVoice, heardAsCommand, VoiceInput } from "./voice-slot";
 import { todayIn } from "@/lib/clinic-mapping";
 import { commandItems, commandScreens, parseCommand, type CommandGroup, type CommandItem, type CommandPatient } from "@/lib/command-bar";
 
@@ -14,6 +14,8 @@ const GROUP_ICON: Record<CommandGroup, typeof SearchIcon> = { Patients: UserRoun
 
 /** Wait this long after typing stops before searching patients (each search is audited). */
 const SEARCH_DELAY_MS = 400;
+/** Results that can be chosen by number when spoken. */
+const VOICE_NUMBERED = 6;
 
 const EXAMPLES = ["book Reyes tomorrow", "lab verify", "appointments friday", "Santos billing", "stock expiring"];
 
@@ -40,6 +42,8 @@ export function CommandBar({
   const [active, setActive] = React.useState(0);
   const [found, setFound] = React.useState<{ query: string; patients: CommandPatient[] } | null>(null);
   const [searching, setSearching] = React.useState<string | null>(null);
+  // Spoken: the results are numbered so one can be chosen by saying its number; typing again ends it.
+  const [voiceMode, setVoiceMode] = React.useState(false);
   const latest = React.useRef(0);
   const listId = React.useId();
 
@@ -82,6 +86,7 @@ export function CommandBar({
   const reset = () => {
     setText("");
     setActive(0);
+    setVoiceMode(false);
   };
   const close = () => {
     setOpen(false);
@@ -141,6 +146,7 @@ export function CommandBar({
               placeholder="Where to, or what to do?"
               className="h-9 border-0 px-0 shadow-none focus-visible:ring-0"
               onChange={(e) => {
+                setVoiceMode(false);
                 setText(e.target.value);
                 setActive(0);
               }}
@@ -148,13 +154,24 @@ export function CommandBar({
             />
             {/* What was heard fills the box like typing: results appear and nothing opens until one is chosen. */}
             <VoiceInput
+              scope="patients"
               onHeard={(heard) => {
-                setText(heard);
+                // "two" or "the second one" while results are listed opens that result; anything else is a new phrase.
+                const chosen = voiceMode ? chooseByVoice(heard, Math.min(items.length, VOICE_NUMBERED)) : null;
+                const item = chosen === null ? undefined : items[chosen];
+                if (item) return go(item);
+                setVoiceMode(true);
+                setText(heardAsCommand(heard));
                 setActive(0);
               }}
               className="shrink-0"
             />
           </div>
+          {voiceMode && items.length > 0 ? (
+            <p role="status" className="border-b px-3 py-1 text-meta text-muted-foreground">
+              {items.length} result{items.length === 1 ? "" : "s"}. Select the microphone and say a number to open one.
+            </p>
+          ) : null}
           <div id={listId} role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto p-2">
             {items.map((item, i) => {
               // A heading where a group starts.
@@ -177,7 +194,13 @@ export function CommandBar({
                     onMouseMove={() => setActive(i)}
                     className={`flex items-start gap-2 rounded-md px-2 py-1.5 text-table outline-none ${i === current ? "bg-accent text-accent-foreground" : ""}`}
                   >
-                    <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    {voiceMode && i < VOICE_NUMBERED ? (
+                      <span aria-hidden className="mt-0.5 grid size-4 shrink-0 place-items-center rounded bg-muted text-meta font-semibold">
+                        {i + 1}
+                      </span>
+                    ) : (
+                      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    )}
                     <span className="min-w-0">
                       <span className="block truncate">{item.label}</span>
                       {item.detail ? <span className="block truncate text-meta text-muted-foreground">{item.detail}</span> : null}

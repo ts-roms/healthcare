@@ -104,6 +104,19 @@ describe("items", () => {
     expect(list[0]).toMatchObject({ label: "Open the record: REYES, Ana", href: "/patients/p1" });
   });
 
+  it("tells namesakes apart by the birth date when the search gives it", () => {
+    const list = commandItems(parse("open Reyes"), {
+      screens: screensFor(RECEPTION),
+      patients: [
+        { ...reyes, birthDate: "1985-03-12" },
+        { ...reyes, id: "p2", patientNumber: "P00000002", birthDate: "1990-11-02" },
+      ],
+      help: [],
+      permissions: RECEPTION,
+    });
+    expect(list.slice(0, 2).map((i) => i.detail)).toEqual(["P00000001 · 41 F · born 12 Mar 1985", "P00000002 · 41 F · born 2 Nov 1990"]);
+  });
+
   it("opens a day on screens that show one, and a day alone lists them", () => {
     expect(items("appointments friday")[0]).toMatchObject({ label: "Appointments", detail: "for 2026-11-20", href: "/appointments?date=2026-11-20" });
     expect(items("tomorrow").map((i) => i.href)).toEqual(["/appointments?date=2026-11-21", "/appointments/new?date=2026-11-21"]);

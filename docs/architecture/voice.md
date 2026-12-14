@@ -1,4 +1,4 @@
-# Voice (Ask by voice) — phase 1
+# Voice (Ask by voice) — phases 1 and 2
 
 A removable module, `libs/voice` (`@healthcare/voice`, `scope:shared`, `type:ui`): speak a question, check what was heard, hear a short answer.
 
@@ -8,7 +8,15 @@ A removable module, `libs/voice` (`@healthcare/voice`, `scope:shared`, `type:ui`
 - **No model, no cost.** Recognition is the browser's own (`SpeechRecognition`, Chrome and Edge; hidden where missing) and answers are read with `speechSynthesis`. The browser's speech service may send the audio to the browser's company; the first use explains this and asks for an acknowledgement (stored in this browser only, with the language and the "read answers aloud" switch — `libs/voice/src/preference.ts`, never a word that was said). Phase 1 questions are about figures; the notice asks people not to speak patient names. Before real patient use, replace recognition with a self-hosted engine (Whisper) behind the same hook.
 - **Checked before it runs.** In the Ask chat the heard words wait in the box ("Heard: … Check it, then send"), with "Did you mean…?" chips for near misses of words the questions use (`likelyMishearings`: nothing is replaced alone). In the command bar they fill the box and results appear; nothing opens until one is chosen.
 - **Spoken answers** only for questions asked by voice, only an answered card's own `sentence` (worded by the API, no patient), and `Volume` toggle to mute. A new question or reply cancels earlier speech.
-- Not built (phases 2+): spoken patient names, reading record contents aloud, wake word, dictation, self-hosted recognition.
+- Not built (phases 3+): reading record contents aloud, wake word, dictation, self-hosted recognition.
+
+## Phase 2 — patient navigation by voice
+
+- **Where:** the command bar only (Ctrl+K). The Ask chat stays figures-only (`VoiceInput scope="figures"`). The command bar uses `scope="patients"`.
+- **What is new:** the heard phrase is read by the existing `parseCommand` ("open Reyes labs", "book Santos tomorrow", "billing Cruz") and the existing audited patient search (`patient.search`, five results, permissions of each action unchanged). Runs of spoken digits become digits (`spokenDigits`: "zero zero four two" → "0042", for a patient number). Results show the birth date beside number, age and sex to tell namesakes apart; while spoken, results are numbered 1–6 and saying "two" or "the second one" (`chosenOption`, English and Filipino) opens that result. A choice is recognised only while results are listed and only when the words are nothing but a choice, so a name is never taken for one. Nothing opens by itself: a name alone only lists matches.
+- **Stronger acknowledgement:** names reach the browser's speech service. `scope="patients"` requires a separate acknowledgement (`patientNames` in the browser's voice preference) before the microphone starts. It says the service may send audio to the browser's company, to use it only where the organization allows and where others cannot overhear. No audio and no spoken words are kept here; the patient search is audited exactly as a typed one.
+- **Nothing is spoken back about a patient.** Answers read aloud stay figure sentences from Ask.
+- **Before real patient use:** whether the organization allows spoken names to reach a third-party service is its decision (register in `docs/security/compliance-dependencies.md`); the recommended step is self-hosted recognition (Whisper) behind `useSpeechRecognition`.
 
 ## How it is separated
 

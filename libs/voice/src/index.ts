@@ -8,5 +8,5 @@ export { useSpeechRecognition, PROBLEM_TEXT, type RecognitionProblem } from "./u
 export { useSpeechOutput } from "./use-speech-output";
 export { useVoicePreference } from "./use-voice-preference";
 export { DEFAULT_PREFERENCE, readPreference, writePreference, type VoicePreference } from "./preference";
-export { cleanTranscript, editDistance, likelyMishearings, vocabularyOf } from "./transcript";
+export { chosenOption, cleanTranscript, editDistance, likelyMishearings, spokenDigits, vocabularyOf } from "./transcript";
 export { recognitionConstructor } from "./speech-types";

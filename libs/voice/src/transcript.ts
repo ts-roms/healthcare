@@ -66,3 +66,78 @@ export function vocabularyOf(phrases: readonly string[]): string[] {
     ),
   ];
 }
+
+const DIGIT_WORDS: Record<string, string> = {
+  zero: "0",
+  oh: "0",
+  sero: "0",
+  one: "1",
+  isa: "1",
+  two: "2",
+  dalawa: "2",
+  three: "3",
+  tatlo: "3",
+  four: "4",
+  apat: "4",
+  five: "5",
+  lima: "5",
+  six: "6",
+  anim: "6",
+  seven: "7",
+  pito: "7",
+  eight: "8",
+  walo: "8",
+  nine: "9",
+  siyam: "9",
+};
+
+/**
+ * Runs of two or more spoken digits ("zero zero four two", "oh oh 4 2") become digits ("0042"), for numbers such as a
+ * patient number. A single digit word is left as spoken: "one" may be a choice, and "isa" or "lima" may be part of a name.
+ */
+export function spokenDigits(heard: string): string {
+  const out: string[] = [];
+  let run: Array<{ word: string; digit: string }> = [];
+  const flush = () => {
+    if (run.length >= 2) out.push(run.map((r) => r.digit).join(""));
+    else out.push(...run.map((r) => r.word));
+    run = [];
+  };
+  for (const word of heard.split(/\s+/).filter(Boolean)) {
+    const lower = word.toLowerCase();
+    const digit = /^\d$/.test(lower) ? lower : DIGIT_WORDS[lower];
+    if (digit !== undefined) run.push({ word, digit });
+    else {
+      flush();
+      out.push(word);
+    }
+  }
+  flush();
+  return out.join(" ");
+}
+
+const ORDINALS: Array<[RegExp, number]> = [
+  [/^(first|1st|una|isa|one|1)$/, 0],
+  [/^(second|2nd|pangalawa|ikalawa|dalawa|two|2)$/, 1],
+  [/^(third|3rd|pangatlo|ikatlo|tatlo|three|3)$/, 2],
+  [/^(fourth|4th|ikaapat|apat|four|4)$/, 3],
+  [/^(fifth|5th|ikalima|lima|five|5)$/, 4],
+  [/^(sixth|6th|ikaanim|anim|six|6)$/, 5],
+];
+const CHOOSING_FILLER = new Set(["number", "no", "the", "ang", "yung", "open", "buksan", "please", "po", "pick", "choose", "ones"]);
+
+/**
+ * Whether what was heard only chooses one of the listed results — "two", "number two", "the second one", "ikalawa" — and
+ * which (0-based). Anything else, or a number beyond the list, is not a choice (null), so a name is never mistaken for one.
+ */
+export function chosenOption(heard: string, count: number): number | null {
+  const words = cleanTranscript(heard)
+    .toLowerCase()
+    .split(" ")
+    .filter((w) => w && !CHOOSING_FILLER.has(w));
+  // "the second one" leaves ["second", "one"]: the trailing "one" only points at the choice.
+  const word = words.length === 2 && words[1] === "one" ? words[0] : words.length === 1 ? words[0] : undefined;
+  if (!word) return null;
+  const hit = ORDINALS.find(([pattern]) => pattern.test(word));
+  return hit && hit[1] < count ? hit[1] : null;
+}

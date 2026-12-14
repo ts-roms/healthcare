@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTranscript, editDistance, likelyMishearings, vocabularyOf } from "./transcript";
+import { chosenOption, cleanTranscript, editDistance, likelyMishearings, spokenDigits, vocabularyOf } from "./transcript";
 
 describe("cleanTranscript", () => {
   it("collapses spaces and drops the punctuation a recognizer adds", () => {
@@ -38,5 +38,32 @@ describe("likelyMishearings", () => {
 describe("vocabularyOf", () => {
   it("lists each longer word once, in lower case", () => {
     expect(vocabularyOf(["No-shows last week", "Last week revenue"])).toEqual(["shows", "last", "week", "revenue"]);
+  });
+});
+
+describe("spokenDigits", () => {
+  it("joins runs of two or more spoken digits", () => {
+    expect(spokenDigits("patient zero zero four two")).toBe("patient 0042");
+    expect(spokenDigits("open P oh oh 4 2 labs")).toBe("open P 0042 labs");
+    expect(spokenDigits("isa dalawa tatlo")).toBe("123");
+  });
+  it("leaves a single digit word alone", () => {
+    expect(spokenDigits("two")).toBe("two");
+    expect(spokenDigits("Lima Santos")).toBe("Lima Santos");
+  });
+});
+
+describe("chosenOption", () => {
+  it("reads a choice among the listed results", () => {
+    expect(chosenOption("two", 3)).toBe(1);
+    expect(chosenOption("Number one.", 3)).toBe(0);
+    expect(chosenOption("the second one", 3)).toBe(1);
+    expect(chosenOption("ikatlo po", 3)).toBe(2);
+  });
+  it("does not treat a name, a number beyond the list or a phrase as a choice", () => {
+    expect(chosenOption("two", 1)).toBeNull();
+    expect(chosenOption("Maria Santos", 3)).toBeNull();
+    expect(chosenOption("book Reyes tomorrow", 3)).toBeNull();
+    expect(chosenOption("", 3)).toBeNull();
   });
 });

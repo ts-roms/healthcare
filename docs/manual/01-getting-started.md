@@ -334,3 +334,9 @@ In Chrome and Edge, a **microphone** button appears beside the question box of *
 3. An answer to a question you spoke is also read aloud (the sentence, never a patient). Use the speaker button to turn this off.
 
 The microphone does not appear when your browser has no speech recognition: type the question instead.
+
+### Opening a patient by voice
+
+In the **Go to** box (Ctrl+K) the microphone also understands patients. The first time, a stronger note explains that a spoken name is heard by your browser's speech service, which may send the audio to the browser's company: use it only where your organization allows this and where others cannot overhear. Then say what you would type, for example "open Reyes labs", "book Santos tomorrow" or "billing Cruz". A patient number is understood when you say its digits ("zero zero four two").
+
+The results appear with the patient number, age, sex and **date of birth**, so two patients with the same name can be told apart. Results are numbered: select the microphone and say "two" or "the second one" to open that result, or open one with the keyboard or mouse as usual. Nothing opens until you choose. Patient searches by voice are recorded in the audit trail like typed ones.

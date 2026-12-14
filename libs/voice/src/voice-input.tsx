@@ -18,6 +18,7 @@ export function VoiceInput({
   className,
   showSpeakToggle = false,
   onListening,
+  scope = "figures",
 }: {
   onHeard: (heard: string) => void;
   disabled?: boolean;
@@ -26,6 +27,11 @@ export function VoiceInput({
   showSpeakToggle?: boolean;
   /** Told what is being heard while listening (empty while waiting for speech), and `null` when not listening, so the app can show it where it likes. */
   onListening?: (interim: string | null) => void;
+  /**
+   * What may be spoken. `figures` (default): questions about figures, with the first-use note. `patients`: patient names
+   * too, which needs a second, stronger acknowledgement because the browser's speech service hears the names.
+   */
+  scope?: "figures" | "patients";
 }) {
   const [preference, setPreference] = useVoicePreference();
   const [explaining, setExplaining] = React.useState(false);
@@ -35,7 +41,7 @@ export function VoiceInput({
 
   const press = () => {
     if (listening) return stop();
-    if (!preference.accepted) return setExplaining(true);
+    if (!preference.accepted || (scope === "patients" && !preference.patientNames)) return setExplaining(true);
     start();
   };
 
@@ -83,10 +89,18 @@ export function VoiceInput({
       ) : null}
       {explaining ? (
         <div role="group" aria-label="Before you use voice" className="grid gap-2 rounded-md border bg-muted p-2.5 text-meta">
-          <p>
-            Voice uses your browser&apos;s speech service, which may send the audio to the browser&apos;s company (Google in Chrome, Microsoft in Edge). Speak
-            only questions about figures — never a patient&apos;s name or details. This application keeps no audio.
-          </p>
+          {scope === "patients" ? (
+            <p>
+              Spoken patient names are heard by your browser&apos;s speech service, which may send the audio to the browser&apos;s company (Google in Chrome,
+              Microsoft in Edge) outside this application. Use this only where your organization allows it, in a place others cannot overhear, and say a name
+              only when you need it. This application keeps no audio and no spoken words. You can always type instead.
+            </p>
+          ) : (
+            <p>
+              Voice uses your browser&apos;s speech service, which may send the audio to the browser&apos;s company (Google in Chrome, Microsoft in Edge). Speak
+              only questions about figures — never a patient&apos;s name or details. This application keeps no audio.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5">
               Language
@@ -103,7 +117,7 @@ export function VoiceInput({
               type="button"
               size="sm"
               onClick={() => {
-                setPreference({ accepted: true });
+                setPreference(scope === "patients" ? { accepted: true, patientNames: true } : { accepted: true });
                 setExplaining(false);
                 // The browser asks for the microphone when listening starts.
                 queueMicrotask(start);
