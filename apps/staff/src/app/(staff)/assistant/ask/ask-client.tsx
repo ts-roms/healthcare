@@ -17,6 +17,8 @@ import { askQuestion, type AskFormState, changeAskedQuestion, clearAskedQuestion
  */
 export function AskForm({ organization, allFacilities, entryId }: { organization: boolean; allFacilities: boolean; entryId: string | null }) {
   const [state, dispatch, pending] = React.useActionState(askQuestion, {} as AskFormState);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [hasText, setHasText] = React.useState(false);
   // Dispatched by hand rather than as the form's action, so a question not recognised keeps its words and ticks.
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -39,16 +41,37 @@ export function AskForm({ organization, allFacilities, entryId }: { organization
         Your question
       </Label>
       <div className="flex gap-2">
-        <Input
-          id="ask-text"
-          name="text"
-          maxLength={200}
-          required
-          autoComplete="off"
-          placeholder="e.g. No-shows last week"
-          aria-describedby="ask-hint"
-          className="h-10 min-w-0 flex-1"
-        />
+        <div className="relative min-w-0 flex-1">
+          <Input
+            ref={inputRef}
+            id="ask-text"
+            name="text"
+            maxLength={200}
+            required
+            autoComplete="off"
+            placeholder="e.g. No-shows last week"
+            aria-describedby="ask-hint"
+            className="h-10 w-full pr-9"
+            onInput={(event) => setHasText(event.currentTarget.value !== "")}
+          />
+          {hasText ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
+              aria-label="Clear question"
+              title="Clear"
+              onClick={() => {
+                if (inputRef.current) inputRef.current.value = "";
+                setHasText(false);
+                inputRef.current?.focus();
+              }}
+            >
+              <XIcon aria-hidden />
+            </Button>
+          ) : null}
+        </div>
         <Button type="submit" size="lg" disabled={pending}>
           <MessageCircleQuestionMarkIcon /> {pending ? "Reading…" : "Ask"}
         </Button>

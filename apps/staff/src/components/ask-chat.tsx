@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpIcon, Loader2Icon, Maximize2Icon, Minimize2Icon, SquarePenIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, Maximize2Icon, Minimize2Icon, SquarePenIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { AskAnswerCard } from "@healthcare/ui/healthcare";
 import { cn } from "@healthcare/ui/lib/utils";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@healthcare/ui/primitives";
@@ -11,7 +10,7 @@ import { answerInChat, askInChat, type AskChatExample, type AskChatReply, loadAs
 import { ASK_HOME } from "@/lib/assistant-ask";
 import { AssistantMark } from "./assistant-mark";
 import { NextLink } from "./next-link";
-import { correctWord, heardAsQuestion, mishearingsFor, useVoiceAnswers, VoiceInput } from "./voice-slot";
+import { heardAsQuestion, useVoiceAnswers, useVoiceAutoSend, VoiceInput } from "./voice-slot";
 
 type ChatMessage = { id: number; from: "you"; text: string } | { id: number; from: "ask"; reply: AskChatReply };
 /** The examples: not asked for yet, on their way, loaded, or not loaded (asked for again at the next opening). */
@@ -41,8 +40,10 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
   const [pending, startTransition] = React.useTransition();
   const nextId = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  // Voice: the words heard wait in the box for the person to check and send; an answer to a spoken question is read aloud.
+  // Voice: a question heard is sent when the person stops speaking (unless they turned that off: then the words wait in the box to
+  // be checked); an answer to a spoken question is read aloud.
   const { speakAnswer, cancel: stopSpeaking } = useVoiceAnswers();
+  const autoSend = useVoiceAutoSend();
   const byVoice = React.useRef(false);
   const [heard, setHeard] = React.useState<string | null>(null);
   const [hearing, setHearing] = React.useState<string | null>(null);
@@ -96,16 +97,24 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
     ask(said, () => askInChat(said), true, spoken);
   };
 
-  /** What the microphone heard goes into the box, never straight to the question reader: it is checked first. */
+  /**
+   * What the microphone heard. It is sent at once when the person has not turned that off; otherwise
+   * it goes into the box to be checked and sent (a question that is not recognised comes back to the box too).
+   */
   const onHeard = (heardWords: string) => {
     const words = heardAsQuestion(heardWords);
+    if (autoSend && words && facilityName && !pending) {
+      byVoice.current = false;
+      setText("");
+      setHeard(null);
+      ask(words, () => askInChat(words), true, true);
+      return;
+    }
     byVoice.current = true;
     setText(words);
     setHeard(words);
     inputRef.current?.focus();
   };
-  const examplePhrases = Array.isArray(examples) ? examples.flatMap((e) => [e.text, e.title]) : [];
-  const fixes = heard ? mishearingsFor(heard, examplePhrases) : [];
 
   const askExample = (example: AskChatExample) =>
     ask(example.text, () => answerInChat({ questionId: example.questionId, period: example.period, compare: example.compare }));
@@ -211,23 +220,43 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
 
         <form onSubmit={submit} className="grid gap-1.5 border-t px-3.5 pt-3 pb-3">
           <div className="flex gap-2">
-            <Input
-              ref={inputRef}
-              aria-label="Question for Ask"
-              aria-describedby="ask-chat-hint"
-              value={text}
-              onChange={(event) => {
-                byVoice.current = false;
-                setHeard(null);
-                setText(event.target.value);
-              }}
-              maxLength={200}
-              autoComplete="off"
-              disabled={!facilityName}
-              placeholder={hearing !== null ? (hearing ? `Hearing: ${hearing}` : "Listening…") : "e.g. No-shows last week"}
-              className="h-10 flex-1"
-            />
-            <VoiceInput onHeard={onHeard} onListening={setHearing} disabled={pending || !facilityName} showSpeakToggle className="shrink-0" />
+            <div className="relative min-w-0 flex-1">
+              <Input
+                ref={inputRef}
+                aria-label="Question for Ask"
+                aria-describedby="ask-chat-hint"
+                value={text}
+                onChange={(event) => {
+                  byVoice.current = false;
+                  setHeard(null);
+                  setText(event.target.value);
+                }}
+                maxLength={200}
+                autoComplete="off"
+                disabled={!facilityName}
+                placeholder={hearing !== null ? (hearing ? `Hearing: ${hearing}` : "Listening…") : "e.g. No-shows last week"}
+                className="h-10 w-full pr-9"
+              />
+              {text && facilityName ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
+                  aria-label="Clear question"
+                  title="Clear"
+                  onClick={() => {
+                    byVoice.current = false;
+                    setText("");
+                    setHeard(null);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              ) : null}
+            </div>
+            <VoiceInput onHeard={onHeard} onListening={setHearing} disabled={pending || !facilityName} className="shrink-0" />
             <Button type="submit" size="icon" className="size-10" aria-label="Send" disabled={pending || !text.trim() || !facilityName}>
               <ArrowUpIcon aria-hidden />
             </Button>
@@ -235,42 +264,15 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
           {heard ? (
             <p className="text-meta" role="status">
               Heard: <span className="font-medium">{text}</span>. Check it, then send.
-              {fixes.map((f) => (
-                <Button
-                  key={f.heard}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="mt-1 ml-1.5 h-6 rounded-full px-2 text-meta"
-                  onClick={() => {
-                    const next = correctWord(text, f.heard, f.meant);
-                    setText(next);
-                    setHeard(next);
-                  }}
-                >
-                  Did you mean “{f.meant}”?
-                </Button>
-              ))}
             </p>
           ) : null}
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-meta text-muted-foreground">
             <p id="ask-chat-hint">Figures, never patients. Your words are read and dropped.</p>
-            {/* The whole page: saved questions, and answers for all facilities. */}
-            <Link href={ASK_HOME} className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline">
-              Open the Ask page
-              <Opening />
-            </Link>
           </div>
         </form>
       </PopoverContent>
     </Popover>
   );
-}
-
-/** A spinner beside the Ask page's link while it opens (the page asks the API first, and is compiled on first use in development). */
-function Opening() {
-  const { pending } = useLinkStatus();
-  return <Loader2Icon aria-hidden className={cn("size-3 animate-spin transition-opacity", pending ? "opacity-100" : "opacity-0")} />;
 }
 
 /** The scrolling list of messages; a new reply is scrolled to its start, so a long answer is read from the top. */

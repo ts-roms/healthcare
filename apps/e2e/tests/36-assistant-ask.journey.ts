@@ -210,9 +210,9 @@ test("Ask is also a chat at the bottom-right of every page; help moves to the to
   await expect.poll(width).toBeGreaterThan(narrow + 200);
   await reopened.getByRole("button", { name: "Make the chat smaller" }).click();
   await expect.poll(width).toBeLessThan(narrow + 50);
-  // The link at its foot opens the whole Ask page, where the chat button steps aside.
-  await reopened.getByRole("link", { name: "Open the Ask page" }).click();
-  await admin.waitForURL(/\/assistant\/ask$/);
+  // The chat has no link to the page; the whole Ask page is reached from the Assistant menu, where the chat button steps aside.
+  await expect(reopened.getByRole("link", { name: "Open the Ask page" })).toHaveCount(0);
+  await admin.goto("/assistant/ask");
   await expect(admin.getByRole("heading", { name: "Ask", level: 1 })).toBeVisible();
   await expect(admin.getByRole("button", { name: "Ask a question" })).toHaveCount(0);
 });

@@ -1,14 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Loader2Icon, MicIcon, SquareIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { Loader2Icon, MicIcon, SquareIcon } from "lucide-react";
 import { Button } from "@healthcare/ui/primitives";
 import { cn } from "@healthcare/ui/lib/utils";
 import { PROBLEM_TEXT, type Transcribe, useSpeechRecognition } from "./use-speech-recognition";
 import { useVoicePreference } from "./use-voice-preference";
-
-const VOICE_LABEL = { default: "Default voice", female: "Female voice", male: "Male voice" } as const;
-const NEXT_VOICE = { default: "female", female: "male", male: "default" } as const;
 
 /**
  * A microphone button for a question box. Click, speak, and the words are handed to `onHeard` (the app fills its own
@@ -19,7 +16,6 @@ export function VoiceInput({
   onHeard,
   disabled,
   className,
-  showSpeakToggle = false,
   onListening,
   scope = "figures",
   transcribe,
@@ -27,8 +23,6 @@ export function VoiceInput({
   onHeard: (heard: string) => void;
   disabled?: boolean;
   className?: string;
-  /** Also offers the switch that reads answers aloud (the app reads the preference with `useVoicePreference`). */
-  showSpeakToggle?: boolean;
   /** Told what is being heard while listening (empty while waiting for speech), and `null` when not listening, so the app can show it where it likes. */
   onListening?: (interim: string | null) => void;
   /**
@@ -82,33 +76,6 @@ export function VoiceInput({
             <MicIcon aria-hidden />
           )}
         </Button>
-        {showSpeakToggle ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-10 shrink-0"
-            aria-label={preference.speak ? "Do not read answers aloud" : "Read answers aloud"}
-            aria-pressed={preference.speak}
-            title={preference.speak ? "Answers are read aloud" : "Answers are not read aloud"}
-            onClick={() => setPreference({ speak: !preference.speak })}
-          >
-            {preference.speak ? <Volume2Icon aria-hidden /> : <VolumeXIcon aria-hidden />}
-          </Button>
-        ) : null}
-        {showSpeakToggle && preference.speak ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="shrink-0 text-meta"
-            aria-label={`Answer voice: ${VOICE_LABEL[preference.voice]}. Change`}
-            title="Change the voice answers are read in"
-            onClick={() => setPreference({ voice: NEXT_VOICE[preference.voice] })}
-          >
-            {VOICE_LABEL[preference.voice]}
-          </Button>
-        ) : null}
         <p role="status" aria-live="polite" className="sr-only">
           {transcribing ? "Reading what you said…" : listening ? (interim ? `Hearing: ${interim}` : "Listening…") : ""}
         </p>

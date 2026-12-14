@@ -357,8 +357,7 @@ question the person may see); the person's question appears as their own message
 **Which did you mean?** choice, "I did not recognise that question" (the words go back in the box, with the examples), or an error. Server actions
 `askInChat` (the words to `/assistant/ask/interpret` only, then the answer by question id and period) and `answerInChat` (examples and choices)
 reuse the page's routes, so each answer is rate-limited, audited and kept among **Your questions** exactly as on the page; the chat answers for the
-selected facility only (all facilities stay on the page, behind the panel's **Open the Ask page** link, with a spinner from `useLinkStatus` while it
-opens); the header's arrows make the panel larger or smaller in place. The conversation is held in the component's
+selected facility only (all facilities stay on the page, reached from the Assistant menu: the panel has no link to it); the header's arrows make the panel larger or smaller in place. The conversation is held in the component's
 memory: it survives moving between pages, is never written to browser storage, and goes with a reload or **New chat**; following an answer's link
 closes the panel. No API or migration.
 

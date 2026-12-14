@@ -62,7 +62,7 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => (speech ? speech.close(() => resolve()) : resolve()));
 });
 
-test("a question spoken in the Ask chat waits in the box to be checked, then gets the ordinary answer", async () => {
+test("a question spoken in the Ask chat is sent when the speaker stops, and gets the ordinary answer", async () => {
   await admin.goto("/");
   await admin.getByRole("button", { name: "Ask a question" }).click();
   const chat = admin.getByRole("dialog", { name: "Ask" });
@@ -78,20 +78,54 @@ test("a question spoken in the Ask chat waits in the box to be checked, then get
   await admin.waitForTimeout(1500);
   await chat.getByRole("button", { name: "Stop listening" }).click();
 
+  // Nothing to check or send: the words were asked at once and the ordinary answer is there.
+  const log = chat.getByRole("log", { name: "Conversation with Ask" });
+  await expect(log.getByText("You:")).toHaveCount(1);
+  await expect(log).toContainText(HEARD_QUESTION);
+  // The example chips are gone and the card names its period.
+  await expect(log).toContainText("Last week");
+  await expect(log).not.toContainText("Patients seen last week");
+  await expect(chat.getByRole("textbox", { name: "Question for Ask" })).toHaveValue("");
+});
+
+test("with automatic sending turned off in My account, the heard words wait in the box to be checked", async () => {
+  await admin.goto("/account");
+  const automatic = admin.getByRole("switch", { name: "Send a spoken question when I stop speaking" });
+  await expect(automatic).toBeChecked();
+  await automatic.click();
+  await expect(automatic).not.toBeChecked();
+
+  await admin.goto("/");
+  await admin.getByRole("button", { name: "Ask a question" }).click();
+  const chat = admin.getByRole("dialog", { name: "Ask" });
+  await chat.getByRole("button", { name: "Ask by voice" }).click();
+  await expect(chat.getByRole("button", { name: "Stop listening" })).toBeVisible();
+  await admin.waitForTimeout(1500);
+  await chat.getByRole("button", { name: "Stop listening" }).click();
+
   // The words are in the box, to be checked; nothing has been asked yet.
   const box = chat.getByRole("textbox", { name: "Question for Ask" });
   await expect(box).toHaveValue(HEARD_QUESTION);
   await expect(chat.getByText("Check it, then send")).toBeVisible();
-  // (The empty chat offers example questions as chips, so "nothing asked yet" is: no message of yours in the conversation.)
   const log = chat.getByRole("log", { name: "Conversation with Ask" });
   await expect(log.getByText("You:")).toHaveCount(0);
 
   await chat.getByRole("button", { name: "Send" }).click();
   await expect(log.getByText("You:")).toHaveCount(1);
-  await expect(log).toContainText(HEARD_QUESTION);
-  // The ordinary answer: the example chips are gone and the card names its period.
   await expect(log).toContainText("Last week");
-  await expect(log).not.toContainText("Patients seen last week");
+});
+
+test("a clear button empties the question box, and there is no speaker button in the chat", async () => {
+  await admin.goto("/");
+  await admin.getByRole("button", { name: "Ask a question" }).click();
+  const chat = admin.getByRole("dialog", { name: "Ask" });
+  const box = chat.getByRole("textbox", { name: "Question for Ask" });
+  await expect(chat.getByRole("button", { name: "Clear question" })).toHaveCount(0);
+  await box.fill("something typed");
+  await chat.getByRole("button", { name: "Clear question" }).click();
+  await expect(box).toHaveValue("");
+  await expect(chat.getByRole("button", { name: "Clear question" })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: /read answers aloud/i })).toHaveCount(0);
 });
 
 test("dictation lands in the note as selected, unsaved text, and signed notes have no microphone", async () => {

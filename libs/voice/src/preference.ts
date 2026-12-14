@@ -14,9 +14,11 @@ export interface VoicePreference {
   language: "en-PH" | "fil-PH";
   /** The voice answers are read in: the browser's own, or the best female or male one. */
   voice: VoiceChoice;
+  /** A spoken question is sent when the person stops speaking (unless a word looks mis-heard). */
+  autoSend: boolean;
 }
 
-export const DEFAULT_PREFERENCE: VoicePreference = { accepted: false, patientNames: false, speak: true, language: "en-PH", voice: "default" };
+export const DEFAULT_PREFERENCE: VoicePreference = { accepted: false, patientNames: false, speak: true, language: "en-PH", voice: "default", autoSend: true };
 
 export function readPreference(storage: Pick<Storage, "getItem"> | undefined = safeStorage()): VoicePreference {
   try {
@@ -26,6 +28,7 @@ export function readPreference(storage: Pick<Storage, "getItem"> | undefined = s
       patientNames: parsed?.patientNames === true,
       speak: parsed?.speak !== false,
       language: parsed?.language === "fil-PH" ? "fil-PH" : "en-PH",
+      autoSend: parsed?.autoSend !== false,
       voice: parsed?.voice === "female" || parsed?.voice === "male" ? parsed.voice : "default",
     };
   } catch {
