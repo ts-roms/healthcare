@@ -57,6 +57,10 @@ A microphone beside each section of an editable consultation note (Subjective, O
 - **Layout words:** "new line" and "new paragraph" (and "bagong linya", "bagong talata") become line breaks. Punctuation is left to the recognizer: "period" is also clinical language ("menstrual period"), so it is never a command.
 - **Not built:** voice commands that edit a note ("delete the last sentence"), dictation into diagnoses, orders or prescriptions (those are structured and stay typed), an ambient scribe that summarises a conversation, medical-vocabulary biasing beyond the neutral prompt. Accuracy for drug names, doses and Filipino medical speech must be measured with your own clinicians before relying on it; always read what was dictated.
 
+## Speech server in the self-host kit
+
+`infrastructure/self-host` has an optional `speech` service (profile `voice`, Speaches CPU image) that the API reaches through `SPEECH_URL`; see its README.
+
 ## Measuring it
 
 `pnpm voice:eval <folder>` (`tools/voice-eval`, `libs/voice/src/evaluation.ts`) runs recorded test phrases through the API's own voice routes and the question reader and reports word errors, key terms heard and phrases understood, per group. See `docs/runbooks/voice-evaluation.md`. It is development tooling and not part of the staff app; removing the voice module removes `libs/voice/src/evaluation.ts`, so delete `tools/voice-eval` and its script with it.
