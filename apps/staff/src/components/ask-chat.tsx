@@ -11,7 +11,7 @@ import { answerInChat, askInChat, type AskChatExample, type AskChatReply, loadAs
 import { ASK_HOME } from "@/lib/assistant-ask";
 import { AssistantMark } from "./assistant-mark";
 import { NextLink } from "./next-link";
-import { correctWord, mishearingsFor, useVoiceAnswers, VoiceInput } from "./voice-slot";
+import { correctWord, heardAsQuestion, mishearingsFor, useVoiceAnswers, VoiceInput } from "./voice-slot";
 
 type ChatMessage = { id: number; from: "you"; text: string } | { id: number; from: "ask"; reply: AskChatReply };
 /** The examples: not asked for yet, on their way, loaded, or not loaded (asked for again at the next opening). */
@@ -97,7 +97,8 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
   };
 
   /** What the microphone heard goes into the box, never straight to the question reader: it is checked first. */
-  const onHeard = (words: string) => {
+  const onHeard = (heardWords: string) => {
+    const words = heardAsQuestion(heardWords);
     byVoice.current = true;
     setText(words);
     setHeard(words);

@@ -331,7 +331,8 @@ In Chrome and Edge, a **microphone** button appears beside the question box of *
 
 1. Select the microphone and speak, for example "no-shows last week". It stops when you stop speaking; select it again to stop sooner.
 2. What was heard appears in the box (**Heard: …**). If a word looks mis-heard, a **Did you mean…?** button offers the word the questions use. Check it, then send. Nothing is asked until you send it.
-3. An answer to a question you spoke is also read aloud (the sentence, never a patient). Use the speaker button to turn this off.
+3. An answer to a question you spoke is also read aloud (the sentence, never a patient), with amounts said as pesos and percentages in words. Use the speaker button to turn this off, and the button beside it to choose the **Default**, **Female** or **Male** voice. The voices come from your device: if it has none of the kind you chose, the default voice is spoken higher or lower instead.
+   Spoken numbers from ten to ninety-nine become digits in the box ("last thirty days" is asked as "last 30 days").
 
 The microphone does not appear when your browser has no speech recognition: type the question instead.
 

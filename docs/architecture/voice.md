@@ -61,6 +61,17 @@ A microphone beside each section of an editable consultation note (Subjective, O
 
 `infrastructure/self-host` has an optional `speech` service (profile `voice`, Speaches CPU image) that the API reaches through `SPEECH_URL`; see its README.
 
+## Ported from the RentFlow voice packages
+
+A comparison with the rental project's `voice-core` / `voice-react` (D:\codespaces\commercial\rental) led to four changes here:
+
+- **Number words** (`spokenNumbers`): "thirty", "twenty one" or "twenty-one" become 30 and 21 in a spoken question (Ask chat), so a period reads as typed. Single digit words are left as spoken ("one" may be a choice or a pronoun); hundreds and above are not converted.
+- **Spoken wording** (`toSpeakable`): an answer read aloud says "₱1,234.50" as pesos and centavos, "12%" as "12 percent" and the privacy mask "<5" as "fewer than 5", and drops markup. The text on screen is unchanged.
+- **Voice choice** (`voice` in the preference, `chooseVoice`): default, female or male. A browser does not say which a voice is, so the kind is read from its name (a list in `voice-choice.ts` of common Windows, macOS, Android and Chrome voices); with no voice of the kind in the language, the default voice's pitch is shifted instead. Best effort: check it on the devices you use.
+- **Confirmation rule, not code:** RentFlow's adapter lets an answer _propose_ a change that the person must confirm on screen. Nothing here changes data by voice, so there is nothing to confirm and no unused code was added. If voice ever has to change a record, it must follow that rule: the app shows what will happen, and runs it only after a click on screen through the ordinary authorized route, never from the transcript alone.
+
+Not ported: the wake phrase (push-to-talk makes it unnecessary), RentFlow's cloud speech default (audio stays on the organization's own server or the browser), and its adapter interface (this module serves one application; extract an interface when a second one needs it).
+
 ## Measuring it
 
 `pnpm voice:eval <folder>` (`tools/voice-eval`, `libs/voice/src/evaluation.ts`) runs recorded test phrases through the API's own voice routes and the question reader and reports word errors, key terms heard and phrases understood, per group. See `docs/runbooks/voice-evaluation.md`. It is development tooling and not part of the staff app; removing the voice module removes `libs/voice/src/evaluation.ts`, so delete `tools/voice-eval` and its script with it.

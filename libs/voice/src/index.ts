@@ -10,6 +10,8 @@ export { useSpeechRecognition, PROBLEM_TEXT, type RecognitionProblem, type Trans
 export { useSpeechOutput } from "./use-speech-output";
 export { useVoicePreference } from "./use-voice-preference";
 export { DEFAULT_PREFERENCE, readPreference, writePreference, type VoicePreference } from "./preference";
-export { chosenOption, cleanTranscript, editDistance, likelyMishearings, spokenDigits, vocabularyOf } from "./transcript";
+export { chosenOption, cleanTranscript, editDistance, likelyMishearings, spokenDigits, spokenNumbers, vocabularyOf } from "./transcript";
+export { toSpeakable } from "./speakable";
+export { chooseVoice, voiceGender, FALLBACK_PITCH, type VoiceChoice, type VoiceGender } from "./voice-choice";
 export { createEndOfSpeech, type EndOfSpeech } from "./end-of-speech";
 export { recognitionConstructor } from "./speech-types";

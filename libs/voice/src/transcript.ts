@@ -116,6 +116,47 @@ export function spokenDigits(heard: string): string {
   return out.join(" ");
 }
 
+const TEEN_WORDS: Record<string, number> = {
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+};
+const TENS_WORDS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const UNIT_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+
+/**
+ * English number words from ten to ninety-nine become digits ("last thirty days" → "last 30 days", "twenty one" or
+ * "twenty-one" → "21"), so a spoken period or count reads like a typed one. Single digit words are left as spoken ("one"
+ * may be a choice or a pronoun, and the digit runs are `spokenDigits`' job); hundreds and above are not converted.
+ */
+export function spokenNumbers(heard: string): string {
+  const tokens = heard
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((word) => (/^[a-z]+-[a-z]+$/i.test(word) && word.split("-")[0]!.toLowerCase() in TENS_WORDS ? word.split("-") : [word]));
+  const out: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const word = tokens[i] ?? "";
+    const lower = word.toLowerCase();
+    const tens = TENS_WORDS[lower];
+    const unit = UNIT_WORDS[(tokens[i + 1] ?? "").toLowerCase()];
+    if (tens !== undefined && unit !== undefined) {
+      out.push(String(tens + unit));
+      i += 1;
+    } else if (tens !== undefined) out.push(String(tens));
+    else if (TEEN_WORDS[lower] !== undefined) out.push(String(TEEN_WORDS[lower]));
+    else out.push(word);
+  }
+  return out.join(" ");
+}
+
 const ORDINALS: Array<[RegExp, number]> = [
   [/^(first|1st|una|isa|one|1)$/, 0],
   [/^(second|2nd|pangalawa|ikalawa|dalawa|two|2)$/, 1],

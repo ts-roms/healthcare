@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chosenOption, cleanTranscript, editDistance, likelyMishearings, spokenDigits, vocabularyOf } from "./transcript";
+import { chosenOption, cleanTranscript, editDistance, likelyMishearings, spokenDigits, vocabularyOf, spokenNumbers } from "./transcript";
 
 describe("cleanTranscript", () => {
   it("collapses spaces and drops the punctuation a recognizer adds", () => {
@@ -65,5 +65,21 @@ describe("chosenOption", () => {
     expect(chosenOption("Maria Santos", 3)).toBeNull();
     expect(chosenOption("book Reyes tomorrow", 3)).toBeNull();
     expect(chosenOption("", 3)).toBeNull();
+  });
+});
+
+describe("spokenNumbers", () => {
+  it("turns number words from ten to ninety-nine into digits", () => {
+    expect(spokenNumbers("revenue last thirty days")).toBe("revenue last 30 days");
+    expect(spokenNumbers("no-shows in the last twenty one days")).toBe("no-shows in the last 21 days");
+    expect(spokenNumbers("last twenty-one days")).toBe("last 21 days");
+    expect(spokenNumbers("Ninety")).toBe("90");
+    expect(spokenNumbers("fifteen patients and eleven visits")).toBe("15 patients and 11 visits");
+  });
+  it("leaves single digit words and everything else as spoken", () => {
+    expect(spokenNumbers("which one is late")).toBe("which one is late");
+    expect(spokenNumbers("twenty and one")).toBe("20 and one");
+    expect(spokenNumbers("one hundred")).toBe("one hundred");
+    expect(spokenNumbers("Open Reyes labs")).toBe("Open Reyes labs");
   });
 });

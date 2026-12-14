@@ -2,7 +2,7 @@
  * The staff app's only door to `@healthcare/voice` (docs/architecture/voice.md). Everything voice-related in the app imports
  * from here. To remove voice: delete `libs/voice`, its dependency in package.json and `transpilePackages`, and replace this
  * file's body with stubs of its exports that do nothing (`VoiceInput` renders null, `mishearingsFor` returns [],
- * `correctWord` and `heardAsCommand` return their input, `chooseByVoice` returns null, `DictationButton` renders null, `placeDictation` returns null, `useVoiceAnswers` has no-op
+ * `correctWord`, `heardAsCommand` and `heardAsQuestion` return their input, `chooseByVoice` returns null, `DictationButton` renders null, `placeDictation` returns null, `useVoiceAnswers` has no-op
  * functions) and delete `app/(staff)/voice-actions.ts`. The API side is the folder `apps/api/src/app/voice`.
  */
 "use client";
@@ -14,6 +14,7 @@ import {
   insertDictation,
   likelyMishearings,
   spokenDigits,
+  spokenNumbers,
   useSpeechOutput,
   useVoicePreference,
   vocabularyOf,
@@ -53,7 +54,7 @@ export function VoiceInput(props: Omit<React.ComponentProps<typeof VoiceButton>,
 /** Reads an answer's own sentence aloud when the question was asked by voice and the person has not muted answers. */
 export function useVoiceAnswers() {
   const [preference] = useVoicePreference();
-  const { speak, cancel } = useSpeechOutput(preference.language);
+  const { speak, cancel } = useSpeechOutput(preference.language, preference.voice);
   return {
     speakAnswer: (sentence: string) => {
       if (preference.speak) speak(sentence);
@@ -78,6 +79,11 @@ export function correctWord(heard: string, from: string, to: string): string {
 /** What was heard, ready to be read as a command: runs of spoken digits become digits ("zero zero four two" → "0042"). */
 export function heardAsCommand(heard: string): string {
   return spokenDigits(heard);
+}
+
+/** What was heard, ready to be read as a question: number words become digits ("last thirty days" → "last 30 days"). */
+export function heardAsQuestion(heard: string): string {
+  return spokenNumbers(heard);
 }
 
 /** Which of `count` listed results a heard phrase chooses ("two", "the second one"), or null when it is not a choice. */

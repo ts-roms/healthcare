@@ -7,9 +7,10 @@ describe("voice preference", () => {
   });
   it("survives a round trip and ignores bad data", () => {
     let stored = "";
-    writePreference({ accepted: true, patientNames: true, speak: false, language: "fil-PH" }, { setItem: (_k, v) => (stored = v) });
-    expect(readPreference({ getItem: () => stored })).toEqual({ accepted: true, patientNames: true, speak: false, language: "fil-PH" });
+    writePreference({ accepted: true, patientNames: true, speak: false, language: "fil-PH", voice: "male" }, { setItem: (_k, v) => (stored = v) });
+    expect(readPreference({ getItem: () => stored })).toEqual({ accepted: true, patientNames: true, speak: false, language: "fil-PH", voice: "male" });
     expect(readPreference({ getItem: () => "{bad" })).toEqual(DEFAULT_PREFERENCE);
     expect(readPreference({ getItem: () => JSON.stringify({ accepted: "yes", language: "xx" }) }).accepted).toBe(false);
+    expect(readPreference({ getItem: () => JSON.stringify({ voice: "robot" }) }).voice).toBe("default");
   });
 });

@@ -7,6 +7,9 @@ import { cn } from "@healthcare/ui/lib/utils";
 import { PROBLEM_TEXT, type Transcribe, useSpeechRecognition } from "./use-speech-recognition";
 import { useVoicePreference } from "./use-voice-preference";
 
+const VOICE_LABEL = { default: "Default voice", female: "Female voice", male: "Male voice" } as const;
+const NEXT_VOICE = { default: "female", female: "male", male: "default" } as const;
+
 /**
  * A microphone button for a question box. Click, speak, and the words are handed to `onHeard` (the app fills its own
  * box and shows what was heard before anything runs). The first use explains that the browser's own speech service
@@ -91,6 +94,19 @@ export function VoiceInput({
             onClick={() => setPreference({ speak: !preference.speak })}
           >
             {preference.speak ? <Volume2Icon aria-hidden /> : <VolumeXIcon aria-hidden />}
+          </Button>
+        ) : null}
+        {showSpeakToggle && preference.speak ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0 text-meta"
+            aria-label={`Answer voice: ${VOICE_LABEL[preference.voice]}. Change`}
+            title="Change the voice answers are read in"
+            onClick={() => setPreference({ voice: NEXT_VOICE[preference.voice] })}
+          >
+            {VOICE_LABEL[preference.voice]}
           </Button>
         ) : null}
         <p role="status" aria-live="polite" className="sr-only">

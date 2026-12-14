@@ -1,6 +1,8 @@
+import type { VoiceChoice } from "./voice-choice";
+
 const KEY = "voice.preference.v1";
 
-/** What the person chose about voice in this browser: only these three flags, never a word that was said. */
+/** What the person chose about voice in this browser: only these choices, never a word that was said. */
 export interface VoicePreference {
   /** The browser's speech service has been explained and accepted. */
   accepted: boolean;
@@ -10,9 +12,11 @@ export interface VoicePreference {
   speak: boolean;
   /** Recognition language tag: `en-PH` or `fil-PH`. */
   language: "en-PH" | "fil-PH";
+  /** The voice answers are read in: the browser's own, or the best female or male one. */
+  voice: VoiceChoice;
 }
 
-export const DEFAULT_PREFERENCE: VoicePreference = { accepted: false, patientNames: false, speak: true, language: "en-PH" };
+export const DEFAULT_PREFERENCE: VoicePreference = { accepted: false, patientNames: false, speak: true, language: "en-PH", voice: "default" };
 
 export function readPreference(storage: Pick<Storage, "getItem"> | undefined = safeStorage()): VoicePreference {
   try {
@@ -22,6 +26,7 @@ export function readPreference(storage: Pick<Storage, "getItem"> | undefined = s
       patientNames: parsed?.patientNames === true,
       speak: parsed?.speak !== false,
       language: parsed?.language === "fil-PH" ? "fil-PH" : "en-PH",
+      voice: parsed?.voice === "female" || parsed?.voice === "male" ? parsed.voice : "default",
     };
   } catch {
     return DEFAULT_PREFERENCE;
