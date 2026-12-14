@@ -1,0 +1,37 @@
+# HTTPS in front of the platform (infrastructure/self-host/README.md). Caddy obtains and renews certificates for the
+# three domains by itself; their DNS must point at this server and ports 80 and 443 must be reachable. With
+# LOCAL_CERTS=true in .env (testing, or an internal network without public DNS) Caddy issues them from its own local
+# authority instead, which browsers warn about until it is trusted.
+{
+	email {$ACME_EMAIL}
+	{$CADDY_LOCAL_CERTS}
+}
+
+(common) {
+	encode zstd gzip
+	header -Server
+}
+
+# Staff app
+{$STAFF_DOMAIN} {
+	import common
+	reverse_proxy staff:3000
+}
+
+# MyHealth (patients)
+{$PORTAL_DOMAIN} {
+	import common
+	reverse_proxy portal:3001
+}
+
+# API: the web apps' browsers (live updates on /realtime) and the MyHealth mobile app
+{$API_DOMAIN} {
+	import common
+	reverse_proxy api:3333
+}
+
+# Patient self-service kiosk (only with `--profile kiosk`)
+{$KIOSK_DOMAIN} {
+	import common
+	reverse_proxy kiosk:3002
+}
