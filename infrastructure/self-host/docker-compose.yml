@@ -8,7 +8,7 @@ x-restart: &restart unless-stopped
 # Settings shared by the API and both workers.
 x-backend-env: &backend-env
   NODE_ENV: production
-  LOG_LEVEL: ${LOG_LEVEL:-info}
+  LOG_LEVEL: ${LOG_LEVEL:-log}
   # The restricted login role created by `migrate` (docs/runbooks/database-roles.md): never the owner.
   DATABASE_URL: postgres://${APP_DATABASE_ROLE:-healthcare_api}:${APP_DATABASE_PASSWORD:?set APP_DATABASE_PASSWORD}@postgres:5432/healthcare
   REDIS_URL: redis://redis:6379?family=0
