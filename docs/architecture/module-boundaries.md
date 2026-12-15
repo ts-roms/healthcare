@@ -83,6 +83,7 @@ number), it defines a **port** implemented by an adapter in `apps/api` rather th
 | `libs/inventory`                                                                              | `scope:inventory`, `type:feature`        |
 | `libs/dental`                                                                                 | `scope:dental`, `type:feature`           |
 | `libs/pdf`                                                                                    | `scope:shared`, `type:util`              |
+| `libs/voice` (removable; ask by voice)                                                        | `scope:shared`, `type:ui`                |
 | `libs/interoperability`                                                                       | `scope:interoperability`, `type:feature` |
 | `libs/philhealth`                                                                             | `scope:interoperability`, `type:feature` |
 

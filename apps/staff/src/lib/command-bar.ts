@@ -28,6 +28,8 @@ export interface CommandPatient {
   sex: string;
   age: number;
   status: string;
+  /** YYYY-MM-DD: told apart from a namesake by the birth date, as the patient picker does. */
+  birthDate?: string;
 }
 
 export type CommandGroup = "Patients" | "Screens" | "Help" | "Search";
@@ -182,6 +184,9 @@ const KEYWORDS: Record<string, string[]> = {
   "/laboratory": ["lab", "labs"],
   "/laboratory/worklist": ["lab", "workbench"],
   "/billing": ["cashier", "bayad", "payments"],
+  "/billing/reports": ["billing reports"],
+  "/management": ["reports", "analytics", "figures"],
+  "/management/reports": ["scheduled reports"],
   "/pharmacy": ["dispense", "dispensing", "medicines", "gamot"],
   "/inventory": ["stock", "supplies"],
   "/communications": ["sms", "texts", "emails", "sent"],
@@ -255,6 +260,13 @@ const FILLERS = new Set([
   "my",
   "please",
   "pls",
+  "open",
+  "go",
+  "show",
+  "take",
+  "launch",
+  "buksan",
+  "punta",
   "sa",
   "ng",
   "ni",
@@ -429,6 +441,28 @@ export function parseCommand(text: string, today: string, screens: readonly Comm
   return { words, verb, date, patientQuery: nameWords.map((t) => t.typed).join(" ") };
 }
 
+/**
+ * The one screen a spoken phrase plainly names ("open billing", "reports"), or null when it is not clear: the phrase must
+ * be only a screen's name (no patient, no day), and exactly one screen must have that name, or, failing that, be the only one
+ * found by all of the words. Opening a screen shows no patient data, so this may open it without a further choice.
+ */
+export function screenToOpen(parsed: ParsedCommand, screens: readonly CommandScreen[]): CommandScreen | null {
+  if (parsed.patientQuery || parsed.date || parsed.words.length === 0) return null;
+  const spoken = new Set(parsed.words);
+  const named = screens.filter((s) => {
+    const own = new Set(labelWords(s.label));
+    return own.size === spoken.size && [...own].every((w) => spoken.has(w));
+  });
+  if (named.length === 1) return named[0]!;
+  if (named.length > 1) return null;
+  const phrase = parsed.words.join(" ");
+  const byKeyword = screens.filter((s) => s.keywords.some((k) => labelWords(k).join(" ") === phrase));
+  if (byKeyword.length === 1) return byKeyword[0]!;
+  if (byKeyword.length > 1 || parsed.words.length < 2) return null;
+  const all = screens.filter((s) => parsed.words.every((w) => screenWords(s).some((sw) => finds(w, sw))));
+  return all.length === 1 ? all[0]! : null;
+}
+
 /** The screens the words find, best first: the most words found, then a label starting with the first word, then the shorter label. */
 export function rankScreens(words: readonly string[], screens: readonly CommandScreen[], limit = 6): CommandScreen[] {
   if (words.length === 0) return [];
@@ -449,9 +483,20 @@ function withDate(href: string, date: string): string {
   return `${href}${href.includes("?") ? "&" : "?"}date=${date}`;
 }
 
+const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "12 Mar 1985" from YYYY-MM-DD: the same words in every browser and time zone. */
+function birthDateText(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const month = m ? MONTH_ABBREVIATIONS[Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : date;
+}
+
 function patientDetail(p: CommandPatient): string {
   const sex = p.sex === "male" ? "M" : p.sex === "female" ? "F" : "";
-  return [p.patientNumber, `${p.age}${sex ? ` ${sex}` : ""}`, p.status !== "active" ? p.status : ""].filter(Boolean).join(" · ");
+  return [p.patientNumber, `${p.age}${sex ? ` ${sex}` : ""}`, p.birthDate ? `born ${birthDateText(p.birthDate)}` : "", p.status !== "active" ? p.status : ""]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 const MAX_ITEMS = 12;

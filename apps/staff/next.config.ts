@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 /**
@@ -15,10 +16,21 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The self-hosted image build (infrastructure/self-host) sets NEXT_OUTPUT_STANDALONE=1: a self-contained server with
+  // only the files it needs, traced from the workspace root. Unset (development, Railway) nothing changes.
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "1"
+    ? {
+        output: "standalone" as const,
+        outputFileTracingRoot: join(__dirname, "../.."),
+        // Source is never needed at runtime (the compiled app is in .next); a file read with a computed path (the user
+        // manual) would otherwise pull the whole src folder into the image.
+        outputFileTracingExcludes: { "*": ["./src/**/*"] },
+      }
+    : {}),
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
-  transpilePackages: ["@healthcare/ui", "@healthcare/domain"],
+  transpilePackages: ["@healthcare/ui", "@healthcare/domain", "@healthcare/voice"],
   experimental: {
     // Policy for `next upgrade --agent` and the upgrade reminders of `next dev` / `next build`: security advisories only
     // (also the default; set explicitly by the 16.4.3 → 16.4.6 security upgrade).

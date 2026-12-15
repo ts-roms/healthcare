@@ -1,18 +1,26 @@
 "use client";
 
 import * as React from "react";
-import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpIcon, Loader2Icon, Maximize2Icon, Minimize2Icon, SquarePenIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, Maximize2Icon, Minimize2Icon, SquarePenIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { AskAnswerCard } from "@healthcare/ui/healthcare";
 import { cn } from "@healthcare/ui/lib/utils";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@healthcare/ui/primitives";
 import { answerInChat, askInChat, type AskChatExample, type AskChatReply, loadAskExamples } from "@/app/(staff)/assistant/ask/actions";
+import { loadVoiceCommands } from "@/app/(staff)/assistant-commands-actions";
+import type { VoiceCommand } from "@/lib/api/types";
 import { ASK_HOME } from "@/lib/assistant-ask";
+import { commandFor } from "@/lib/voice-commands";
 import { AssistantMark } from "./assistant-mark";
 import { NextLink } from "./next-link";
+import { heardAsQuestion, useVoiceAnswers, useVoiceAutoSend, VoiceInput } from "./voice-slot";
 
-type ChatMessage = { id: number; from: "you"; text: string } | { id: number; from: "ask"; reply: AskChatReply };
+type ChatMessageBody =
+  | { from: "you"; text: string }
+  | { from: "ask"; reply: AskChatReply }
+  /** After a report command: the link that downloads the same figures as a CSV. */
+  | { from: "download"; commandId: string; title: string };
+type ChatMessage = ChatMessageBody & { id: number };
 /** The examples: not asked for yet, on their way, loaded, or not loaded (asked for again at the next opening). */
 type ExamplesState = AskChatExample[] | "loading" | "failed" | null;
 
@@ -20,6 +28,8 @@ type ExamplesState = AskChatExample[] | "loading" | "failed" | null;
 const MAX_MESSAGES = 30;
 /** Examples offered in an empty chat and after a question that was not recognised. */
 const EXAMPLES_SHOWN = 6;
+/** Screen commands open from the Go to box, not here: the chat runs reports only. */
+const NO_SCREENS: ReadonlySet<string> = new Set();
 const COULD_NOT_REACH: AskChatReply = { kind: "error", message: "Ask could not be reached just now. Try again in a moment." };
 
 /**
@@ -36,10 +46,19 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
   const [expanded, setExpanded] = React.useState(false);
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [examples, setExamples] = React.useState<ExamplesState>(null);
+  // The organization's own report commands (settings → Assistant commands), loaded at each opening.
+  const [commands, setCommands] = React.useState<VoiceCommand[]>([]);
   const [text, setText] = React.useState("");
   const [pending, startTransition] = React.useTransition();
   const nextId = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  // Voice: a question heard is sent when the person stops speaking (unless they turned that off: then the words wait in the box to
+  // be checked); an answer to a spoken question is read aloud.
+  const { speakAnswer, cancel: stopSpeaking } = useVoiceAnswers();
+  const autoSend = useVoiceAutoSend();
+  const byVoice = React.useRef(false);
+  const [heard, setHeard] = React.useState<string | null>(null);
+  const [hearing, setHearing] = React.useState<string | null>(null);
 
   // An answer's link opens another screen: the panel closes there and the conversation waits for the next opening.
   const [shownOn, setShownOn] = React.useState(pathname);
@@ -50,6 +69,11 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
+    if (next)
+      void loadVoiceCommands().then(
+        (result) => setCommands(result.ok ? result.data : []),
+        () => setCommands([]),
+      );
     if (next && (examples === null || examples === "failed")) {
       setExamples("loading");
       void loadAskExamples().then(
@@ -59,20 +83,37 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
     }
   };
 
-  const add = (message: { from: "you"; text: string } | { from: "ask"; reply: AskChatReply }) => {
+  const add = (message: ChatMessageBody) => {
     const id = nextId.current++;
     setMessages((current) => [...current, { ...message, id }].slice(-MAX_MESSAGES));
   };
 
   /** Shows what was asked as the person's message, then Ask's reply. */
-  const ask = (said: string, send: () => Promise<AskChatReply>, typed = false) => {
+  const ask = (said: string, send: () => Promise<AskChatReply>, typed = false, spoken = false) => {
     if (pending) return;
+    stopSpeaking();
     add({ from: "you", text: said });
     startTransition(async () => {
       const reply = await send().catch(() => COULD_NOT_REACH);
       add({ from: "ask", reply });
+      if (spoken && reply.kind === "answer" && reply.answer.status === "answered") speakAnswer(reply.answer.sentence);
       // Not recognised: the words go back in the box so the question can be asked another way.
       if (typed && reply.kind === "unrecognised") setText(said);
+      inputRef.current?.focus();
+    });
+  };
+
+  /** Runs an organization's report command: its questions are asked one after another as this person, each with their own permissions and audit. */
+  const runReport = (command: VoiceCommand, said: string) => {
+    if (pending) return;
+    stopSpeaking();
+    add({ from: "you", text: said });
+    startTransition(async () => {
+      for (const step of command.steps) {
+        const reply = await answerInChat({ questionId: step.questionId, period: step.period, compare: step.compare }).catch(() => COULD_NOT_REACH);
+        add({ from: "ask", reply });
+      }
+      add({ from: "download", commandId: command.id, title: command.title });
       inputRef.current?.focus();
     });
   };
@@ -81,8 +122,34 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
     event.preventDefault();
     const said = text.trim();
     if (!said || pending || !facilityName) return;
+    const spoken = byVoice.current;
+    byVoice.current = false;
     setText("");
-    ask(said, () => askInChat(said), true);
+    setHeard(null);
+    const command = commandFor(said, commands, NO_SCREENS);
+    if (command?.kind === "report") return runReport(command, said);
+    ask(said, () => askInChat(said), true, spoken);
+  };
+
+  /**
+   * What the microphone heard. It is sent at once when the person has not turned that off; otherwise
+   * it goes into the box to be checked and sent (a question that is not recognised comes back to the box too).
+   */
+  const onHeard = (heardWords: string) => {
+    const words = heardAsQuestion(heardWords);
+    if (autoSend && words && facilityName && !pending) {
+      byVoice.current = false;
+      setText("");
+      setHeard(null);
+      const command = commandFor(words, commands, NO_SCREENS);
+      if (command?.kind === "report") runReport(command, words);
+      else ask(words, () => askInChat(words), true, true);
+      return;
+    }
+    byVoice.current = true;
+    setText(words);
+    setHeard(words);
+    inputRef.current?.focus();
   };
 
   const askExample = (example: AskChatExample) =>
@@ -178,6 +245,19 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
             messages.map((message) =>
               message.from === "you" ? (
                 <YourMessage key={message.id} text={message.text} />
+              ) : message.from === "download" ? (
+                <AskMessage key={message.id}>
+                  <Bubble>
+                    <a
+                      href={`/assistant/voice-commands/${message.commandId}/export`}
+                      download
+                      className="font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      Download {message.title} as CSV
+                    </a>
+                    <span className="text-meta text-muted-foreground">The figures are asked again for the file, with your own permissions.</span>
+                  </Bubble>
+                </AskMessage>
               ) : (
                 <AskMessage key={message.id}>
                   <Reply id={message.id} reply={message.reply} examples={examples} disabled={pending} onAsk={ask} onPick={askExample} />
@@ -189,40 +269,59 @@ export function AskChat({ facilityName }: { facilityName: string | null }) {
 
         <form onSubmit={submit} className="grid gap-1.5 border-t px-3.5 pt-3 pb-3">
           <div className="flex gap-2">
-            <Input
-              ref={inputRef}
-              aria-label="Question for Ask"
-              aria-describedby="ask-chat-hint"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              maxLength={200}
-              autoComplete="off"
-              disabled={!facilityName}
-              placeholder="e.g. No-shows last week"
-              className="h-10 flex-1"
-            />
+            <div className="relative min-w-0 flex-1">
+              <Input
+                ref={inputRef}
+                aria-label="Question for Ask"
+                aria-describedby="ask-chat-hint"
+                value={text}
+                onChange={(event) => {
+                  byVoice.current = false;
+                  setHeard(null);
+                  setText(event.target.value);
+                }}
+                maxLength={200}
+                autoComplete="off"
+                disabled={!facilityName}
+                placeholder={hearing !== null ? (hearing ? `Hearing: ${hearing}` : "Listening…") : "e.g. No-shows last week"}
+                className="h-10 w-full pr-9"
+              />
+              {text && facilityName ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
+                  aria-label="Clear question"
+                  title="Clear"
+                  onClick={() => {
+                    byVoice.current = false;
+                    setText("");
+                    setHeard(null);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              ) : null}
+            </div>
+            <VoiceInput onHeard={onHeard} onListening={setHearing} disabled={pending || !facilityName} className="shrink-0" />
             <Button type="submit" size="icon" className="size-10" aria-label="Send" disabled={pending || !text.trim() || !facilityName}>
               <ArrowUpIcon aria-hidden />
             </Button>
           </div>
+          {heard ? (
+            <p className="text-meta" role="status">
+              Heard: <span className="font-medium">{text}</span>. Check it, then send.
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-meta text-muted-foreground">
             <p id="ask-chat-hint">Figures, never patients. Your words are read and dropped.</p>
-            {/* The whole page: saved questions, and answers for all facilities. */}
-            <Link href={ASK_HOME} className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline">
-              Open the Ask page
-              <Opening />
-            </Link>
           </div>
         </form>
       </PopoverContent>
     </Popover>
   );
-}
-
-/** A spinner beside the Ask page's link while it opens (the page asks the API first, and is compiled on first use in development). */
-function Opening() {
-  const { pending } = useLinkStatus();
-  return <Loader2Icon aria-hidden className={cn("size-3 animate-spin transition-opacity", pending ? "opacity-100" : "opacity-0")} />;
 }
 
 /** The scrolling list of messages; a new reply is scrolled to its start, so a long answer is read from the top. */

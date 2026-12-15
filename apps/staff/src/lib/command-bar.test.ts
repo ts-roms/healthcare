@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandItems, commandScreens, parseCommand, rankScreens, type CommandPatient } from "./command-bar";
+import { commandItems, commandScreens, parseCommand, rankScreens, screenToOpen, type CommandPatient } from "./command-bar";
 
 // Friday 20 November 2026.
 const TODAY = "2026-11-20";
@@ -104,6 +104,19 @@ describe("items", () => {
     expect(list[0]).toMatchObject({ label: "Open the record: REYES, Ana", href: "/patients/p1" });
   });
 
+  it("tells namesakes apart by the birth date when the search gives it", () => {
+    const list = commandItems(parse("open Reyes"), {
+      screens: screensFor(RECEPTION),
+      patients: [
+        { ...reyes, birthDate: "1985-03-12" },
+        { ...reyes, id: "p2", patientNumber: "P00000002", birthDate: "1990-11-02" },
+      ],
+      help: [],
+      permissions: RECEPTION,
+    });
+    expect(list.slice(0, 2).map((i) => i.detail)).toEqual(["P00000001 · 41 F · born 12 Mar 1985", "P00000002 · 41 F · born 2 Nov 1990"]);
+  });
+
   it("opens a day on screens that show one, and a day alone lists them", () => {
     expect(items("appointments friday")[0]).toMatchObject({ label: "Appointments", detail: "for 2026-11-20", href: "/appointments?date=2026-11-20" });
     expect(items("tomorrow").map((i) => i.href)).toEqual(["/appointments?date=2026-11-21", "/appointments/new?date=2026-11-21"]);
@@ -153,5 +166,27 @@ describe("items", () => {
 
   it("offers nothing a person may not open", () => {
     expect(items("lab verify", [], RECEPTION).filter((i) => i.href.startsWith("/laboratory"))).toEqual([]);
+  });
+});
+
+describe("a screen named plainly is opened by voice", () => {
+  const MANAGER = [...RECEPTION, "billing.report.read", "management.dashboard.read"];
+  const open = (text: string, permissions = MANAGER) => screenToOpen(parse(text, permissions), screensFor(permissions))?.href ?? null;
+
+  it("opens billing for 'billing', 'open billing' and 'go to billing'", () => {
+    expect(open("billing")).toBe("/billing");
+    expect(open("open billing")).toBe("/billing");
+    expect(open("go to billing")).toBe("/billing");
+  });
+  it("opens the management reports for 'reports', and the billing report for 'billing reports'", () => {
+    expect(open("reports")).toBe("/management");
+    expect(open("open reports")).toBe("/management");
+    expect(open("billing reports")).toBe("/billing/reports");
+  });
+  it("opens nothing when a patient or a day is named, or the person may not open the screen", () => {
+    expect(open("billing Reyes")).toBeNull();
+    expect(open("appointments friday")).toBeNull();
+    expect(open("reports", ["patient.search"])).toBeNull();
+    expect(open("open billing", ["patient.search"])).toBeNull();
   });
 });

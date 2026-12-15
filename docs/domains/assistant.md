@@ -357,8 +357,7 @@ question the person may see); the person's question appears as their own message
 **Which did you mean?** choice, "I did not recognise that question" (the words go back in the box, with the examples), or an error. Server actions
 `askInChat` (the words to `/assistant/ask/interpret` only, then the answer by question id and period) and `answerInChat` (examples and choices)
 reuse the page's routes, so each answer is rate-limited, audited and kept among **Your questions** exactly as on the page; the chat answers for the
-selected facility only (all facilities stay on the page, behind the panel's **Open the Ask page** link, with a spinner from `useLinkStatus` while it
-opens); the header's arrows make the panel larger or smaller in place. The conversation is held in the component's
+selected facility only (all facilities stay on the page, reached from the Assistant menu: the panel has no link to it); the header's arrows make the panel larger or smaller in place. The conversation is held in the component's
 memory: it survives moving between pages, is never written to browser storage, and goes with a reload or **New chat**; following an answer's link
 closes the panel. No API or migration.
 
@@ -384,6 +383,27 @@ read by `apps/staff/src/lib/command-bar.ts` (pure, unit-tested; fixed word lists
 
 Every result is a link; nothing is done for the person. Patients come first when an action was named, screens otherwise.
 No API, permission or migration was added.
+
+## Commands (administrator-defined)
+
+Not a rule: an administrator gives the organization its own phrases (migration `0162`, table `assistant_voice_command`; settings
+**Assistant commands**, `/admin/assistant/commands`). A command is a normalised phrase (lower case words, a leading "open" dropped;
+2–40 characters with a letter, so a patient number is never a phrase) and either a **screen** (an address of the staff app) or a **report**:
+one to six steps, each a catalogue question of Ask with an optional period and comparison. Nothing runs on the server: the staff app
+matches what is said or typed against the active commands (`apps/staff/src/lib/voice-commands.ts`, the same reading as the API's
+`normaliseCommandPhrase`) and, for a report, asks each question through the ordinary `POST /assistant/ask/answer` as the person speaking,
+so every figure keeps that route's permissions, withheld wording, scope and audit. A screen command opens only when the person's own
+screen list holds it. Reports run in the Ask chat; screens in the Go to box (typed or spoken). Routes: `GET /assistant/voice-commands`
+(`assistant.ask`, active ones), `GET /assistant/voice-commands/manage`, `POST`, `PUT /:id` with `expectedVersion`
+(`assistant.configure`; audited `assistant.voice-command.create|update` with phrase, kind and number of steps, never figures). A phrase is
+unique among the active commands of an organization; a command is switched off, not deleted. No new permission. Integration test
+`apps/api/test/assistant-voice-commands.int.spec.ts`, journey step in `apps/e2e/tests/37-voice.journey.ts`. **CSV export:** `GET /assistant/voice-commands/:id/export` (`assistant.ask`, facility required, 6 a minute per person) asks the
+report's questions as the caller through `AskService.answer` (so each keeps its own permissions, withheld wording and `assistant.ask`
+audit) and writes one CSV with `toCsv` (formula-safe; columns Report, Question, Period, Compared with, Scope, Status, Figure, Value,
+Previous, Change; a withheld or unavailable question is one row saying so); audited `assistant.voice-command.export` with the
+command and each question's outcome, never figures. A link follows a report in the Ask chat and sits beside each active report on the
+commands page; the staff route is `/assistant/voice-commands/[id]/export`. The file asks the figures again, so it can differ from the
+answers on screen if the records changed. Not built: PDF export, patient lists (a patient report would need its own permission, audit per patient and compliance review), per-person phrases.
 
 ## Integration points and limits
 

@@ -7,6 +7,7 @@ import type { MyPractitionerSignature, StaffTourSetting } from "@/lib/api/types"
 import { PasswordForm, RecoveryCodesSettings, TwoStepSettings } from "./account-forms";
 import { MySignature } from "./my-signature";
 import { TourSetting } from "./tour-setting";
+import { VoiceSettings } from "@/components/voice-slot";
 
 export const metadata = { title: "My account" };
 
@@ -64,6 +65,7 @@ export default async function AccountPage() {
             </CardContent>
           </Card>
         ) : null}
+        <VoiceSettings className="lg:col-span-2" />
         <TourSetting offered={tourOffered} permissions={session.permissions} />
       </div>
     </ModulePage>

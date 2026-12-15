@@ -94,6 +94,8 @@ test("the doctor draws their own signature under My account", async () => {
 });
 
 test("a nurse has no signature to draw, and a certificate issued now carries the doctor's", async () => {
+  // The certificate's PDF is stored in object storage; without it (CI) there is nothing to check here.
+  test.skip(!process.env.S3_ENDPOINT, "Certificates need object storage: set E2E_S3_ENDPOINT for the run");
   await nurse.goto("/account");
   await expect(nurse.getByRole("heading", { name: "My account" })).toBeVisible();
   await expect(nurse.getByRole("heading", { name: "My signature" })).toHaveCount(0);

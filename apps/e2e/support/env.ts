@@ -23,6 +23,8 @@ export const API_PORT = Number(process.env.E2E_API_PORT ?? 3433);
 export const STAFF_PORT = Number(process.env.E2E_STAFF_PORT ?? 3100);
 export const PORTAL_PORT = Number(process.env.E2E_PORTAL_PORT ?? 3101);
 export const KIOSK_PORT = Number(process.env.E2E_KIOSK_PORT ?? 3102);
+/** The speech server the API is pointed at: journey 37 starts a small fake of it (spoken questions, dictation). */
+export const SPEECH_PORT = Number(process.env.E2E_SPEECH_PORT ?? 3103);
 
 export const API_URL = `http://localhost:${API_PORT}/api/v1`;
 export const STAFF_URL = `http://localhost:${STAFF_PORT}`;

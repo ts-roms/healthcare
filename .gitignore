@@ -51,3 +51,4 @@ ui-*/*
 *.apk
 *.aab
 apps/portal/public/downloads/
+tools/voice-eval/data/

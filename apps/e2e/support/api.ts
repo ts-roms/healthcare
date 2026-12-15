@@ -76,8 +76,22 @@ export function saveState(state: SeedState): void {
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
 }
 
+/**
+ * The ids the setup project saved. Journeys call this at the top of the file, while Playwright is still loading tests
+ * and before setup has run (on a fresh checkout the file does not exist yet), so the file is read on first use, inside
+ * a test, and again each time (setup may have rewritten it).
+ */
 export function loadState(): SeedState {
-  return JSON.parse(readFileSync(STATE_FILE, "utf8")) as SeedState;
+  const read = () => JSON.parse(readFileSync(STATE_FILE, "utf8")) as SeedState;
+  return new Proxy({} as SeedState, {
+    get: (_target, key) => (read() as unknown as Record<string | symbol, unknown>)[key],
+    has: (_target, key) => key in read(),
+    ownKeys: () => Reflect.ownKeys(read()),
+    getOwnPropertyDescriptor: (_target, key) => {
+      const value = (read() as unknown as Record<string | symbol, unknown>)[key];
+      return value === undefined ? undefined : { value, enumerable: true, configurable: true };
+    },
+  });
 }
 
 /** A local date (YYYY-MM-DD) in Manila, `days` from today. */

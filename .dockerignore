@@ -1,0 +1,23 @@
+# Context of the self-hosted image build (infrastructure/self-host/Dockerfile). Dependencies are installed and the apps
+# built inside the image, so nothing built or installed locally is sent; secrets never are.
+**/node_modules
+**/dist
+**/.next
+**/out-tsc
+**/coverage
+**/test-results
+**/playwright-report
+**/storybook-static
+.nx
+.git
+.claude
+.vscode
+.idea
+**/.env
+**/.env.*
+!**/.env.example
+infrastructure/docker/.env
+infrastructure/self-host/.env
+*.apk
+*.aab
+*.log

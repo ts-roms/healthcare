@@ -9,6 +9,9 @@ import { portalPage, staffPage, toast } from "../support/pages";
  * the child's MyHealth and signs as their representative. The signed forms and their evidence are on the records.
  */
 test.describe.configure({ mode: "serial" });
+// The signed form is stored in object storage in the same request, so the API needs S3_* settings (and a reachable
+// bucket, e.g. `pnpm dev:deps`); the run leaves them out when it has none (CI), and then this journey is skipped.
+test.skip(!process.env.S3_ENDPOINT, "Signed forms need object storage: set E2E_S3_ENDPOINT for the run");
 
 const state = loadState();
 const errors: string[] = [];

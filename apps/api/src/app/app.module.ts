@@ -9,6 +9,7 @@ import { ClinicModule } from "@healthcare/clinic";
 import { DentalModule } from "@healthcare/dental";
 import {
   accessLogMiddleware,
+  APP_CONFIG,
   type AppConfig,
   CoreModule,
   databaseContextMiddleware,
@@ -38,10 +39,15 @@ import { RedisThrottlerStorage } from "./redis-throttler-storage";
 import { RateLimitGuard } from "./rate-limit.guard";
 import { RateLimitsController } from "./rate-limits.controller";
 import { AskController } from "./assistant/ask/ask.controller";
+import { SPEECH_TO_TEXT, type SpeechToText, UnconfiguredSpeechToText, WhisperHttpSpeechToText } from "./voice/speech-to-text";
+import { VoiceController } from "./voice/voice.controller";
+import { VoiceService } from "./voice/voice.service";
 import { AskService } from "./assistant/ask/ask.service";
 import { AssistantController } from "./assistant/assistant.controller";
 import { AssistantRules } from "./assistant/assistant-rules";
 import { AssistantService } from "./assistant/assistant.service";
+import { VoiceCommandController } from "./assistant/voice-commands/voice-command.controller";
+import { VoiceCommandService } from "./assistant/voice-commands/voice-command.service";
 import { PlatformTenantsController } from "./platform/platform-tenants.controller";
 import { PlatformTenantsService } from "./platform/platform-tenants.service";
 import { AppBillingSources } from "./adapters/billing-adapters";
@@ -275,6 +281,8 @@ export class AppModule implements NestModule {
         PlatformTenantsController,
         AssistantController,
         AskController,
+        VoiceCommandController,
+        VoiceController,
         AuditRetentionController,
         FhirController,
         FhirImportReceiveController,
@@ -310,6 +318,21 @@ export class AppModule implements NestModule {
         KioskDisplayController,
       ],
       providers: [
+        // Spoken questions (apps/api/src/app/voice; removable with that folder): the organization's own speech server, if any.
+        VoiceService,
+        {
+          provide: SPEECH_TO_TEXT,
+          inject: [APP_CONFIG],
+          useFactory: (config: AppConfig): SpeechToText =>
+            config.SPEECH_URL
+              ? new WhisperHttpSpeechToText({
+                  baseUrl: config.SPEECH_URL,
+                  model: config.SPEECH_MODEL,
+                  apiKey: config.SPEECH_API_KEY,
+                  timeoutMs: config.SPEECH_TIMEOUT_MS,
+                })
+              : new UnconfiguredSpeechToText(),
+        },
         FhirRecordComposer,
         PatientTimelineService,
         PatientWorkspaceService,
@@ -321,6 +344,7 @@ export class AppModule implements NestModule {
         AssistantRules,
         AssistantService,
         AskService,
+        VoiceCommandService,
         RecordCopyService,
         RealtimeGateway,
         LaboratoryNotifications,

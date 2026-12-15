@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {
+      "id": "q-no-shows-en",
+      "file": "q-no-shows-en.webm",
+      "says": "no-shows last week",
+      "language": "en-PH",
+      "group": "english-questions",
+      "asks": { "questionId": "clinic.no-shows", "period": "last-week" }
+    },
+    {
+      "id": "q-revenue-taglish",
+      "file": "q-revenue-taglish.webm",
+      "says": "magkano ang revenue this month vs last month",
+      "language": "fil-PH",
+      "group": "taglish-questions",
+      "asks": { "questionId": "billing.revenue", "period": "this-month", "compare": "previous" }
+    },
+    {
+      "id": "d-fever-note",
+      "file": "d-fever-note.webm",
+      "says": "fever for three days with productive cough, give paracetamol 500 mg every six hours",
+      "language": "en-PH",
+      "group": "dictation-drugs",
+      "purpose": "dictation",
+      "keyTerms": ["paracetamol", "500 mg", "six hours"]
+    }
+  ]
+}

@@ -5901,6 +5901,25 @@ export interface AssistantOverview {
   surfaces: AssistantOverviewSurface[];
 }
 
+/** One question of a report command (`GET /assistant/voice-commands`): a catalogue question, its period and comparison. */
+export interface VoiceCommandStep {
+  questionId: string;
+  period?: string;
+  compare?: AskCompare;
+}
+
+/** An administrator's command for the organization: a phrase that opens a screen or runs a report of Ask's questions. */
+export interface VoiceCommand {
+  id: string;
+  phrase: string;
+  title: string;
+  kind: "screen" | "report";
+  href: string | null;
+  steps: VoiceCommandStep[];
+  active: boolean;
+  version: number;
+}
+
 /** A question of the assistant's Ask (`GET /assistant/ask/questions`). */
 export interface AskQuestion {
   id: string;

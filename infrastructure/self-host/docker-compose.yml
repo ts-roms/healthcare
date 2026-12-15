@@ -1,0 +1,255 @@
+# The platform, self-hosted (infrastructure/self-host/README.md): images only, no source code. Copy this file, Caddyfile
+# and .env (from .env.example) to the server, then `docker compose up -d`. Only Caddy publishes ports (80 and 443, HTTPS
+# with certificates it obtains itself); everything else stays on the compose network.
+name: healthcare
+
+x-restart: &restart unless-stopped
+
+# Settings shared by the API and both workers.
+x-backend-env: &backend-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-log}
+  # The restricted login role created by `migrate` (docs/runbooks/database-roles.md): never the owner.
+  DATABASE_URL: postgres://${APP_DATABASE_ROLE:-healthcare_api}:${APP_DATABASE_PASSWORD:?set APP_DATABASE_PASSWORD}@postgres:5432/healthcare
+  REDIS_URL: redis://redis:6379?family=0
+  # PostgreSQL, Redis and object storage are reachable only on this compose network (bare service names).
+  ALLOW_PLAINTEXT_PRIVATE_NETWORK: "true"
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+  MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?set MFA_ENCRYPTION_KEY}
+  INTEGRATION_PAYLOAD_KEY: ${INTEGRATION_PAYLOAD_KEY:?set INTEGRATION_PAYLOAD_KEY}
+  S3_ENDPOINT: http://object-storage:9000
+  S3_REGION: ${S3_REGION:-ap-southeast-1}
+  S3_BUCKET: ${S3_BUCKET:-healthcare-documents}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+  S3_FORCE_PATH_STYLE: "true"
+  CLAMAV_HOST: clamav
+  CLAMAV_PORT: "3310"
+  SMTP_URL: ${SMTP_URL:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  PORTAL_BASE_URL: https://${PORTAL_DOMAIN:?set PORTAL_DOMAIN}
+  STAFF_BASE_URL: https://${STAFF_DOMAIN:?set STAFF_DOMAIN}
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+
+services:
+  # ---- data ----------------------------------------------------------------------------------------------------------
+  postgres:
+    image: postgres:16
+    restart: *restart
+    environment:
+      POSTGRES_USER: healthcare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: healthcare
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U healthcare -d healthcare"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: *restart
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  # S3-compatible storage for documents, lab reports and images (encrypted at rest with the SSE master key).
+  object-storage:
+    image: rustfs/rustfs:1.0.0
+    restart: *restart
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+      RUSTFS_SSE_S3_MASTER_KEY: ${S3_SSE_MASTER_KEY:?set S3_SSE_MASTER_KEY}
+    volumes: [object-storage-data:/data]
+
+  # Creates the documents bucket once storage is reachable, then exits.
+  object-storage-init:
+    image: amazon/aws-cli:2.27.0
+    depends_on: [object-storage]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      AWS_DEFAULT_REGION: ${S3_REGION:-ap-southeast-1}
+      BUCKET: ${S3_BUCKET:-healthcare-documents}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        until aws --endpoint-url http://object-storage:9000 s3api list-buckets > /dev/null 2>&1; do sleep 2; done;
+        aws --endpoint-url http://object-storage:9000 s3api head-bucket --bucket "$$BUCKET" 2> /dev/null
+        || aws --endpoint-url http://object-storage:9000 s3 mb "s3://$$BUCKET"
+
+  # Malware scanning of uploads. Signatures download on first start (a few minutes).
+  clamav:
+    image: clamav/clamav:1.4
+    restart: *restart
+    volumes: [clamav-data:/var/lib/clamav]
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      retries: 40
+
+  # Speech recognition on this server (optional): `docker compose --profile voice up -d`, with SPEECH_URL=http://speech:8000.
+  # Speaches, an OpenAI-compatible server over faster-whisper: audio never leaves this network. Reachable only from the
+  # API (no published port). CPU image; models are kept in the volume.
+  speech:
+    image: ${SPEECH_IMAGE:-ghcr.io/speaches-ai/speaches:latest-cpu}
+    restart: *restart
+    profiles: [voice]
+    environment:
+      # Every request, the health check included, must carry the key (the API sends SPEECH_API_KEY).
+      API_KEY: ${SPEECH_API_KEY:-}
+      # No demo web page on a clinical server.
+      ENABLE_UI: "false"
+      LOG_LEVEL: info
+    volumes: [speech-models:/home/ubuntu/.cache/huggingface/hub]
+
+  # One-off: asks the speech server to download SPEECH_MODEL once it is ready (it keeps no model until asked; the
+  # download needs outbound internet and is skipped when the model is already in the volume). Its logs show the result.
+  speech-model:
+    image: ${SPEECH_IMAGE:-ghcr.io/speaches-ai/speaches:latest-cpu}
+    profiles: [voice]
+    depends_on: [speech]
+    restart: "no"
+    environment:
+      API_KEY: ${SPEECH_API_KEY:-}
+      MODEL: ${SPEECH_MODEL:-Systran/faster-whisper-small}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until curl -sf -H "Authorization: Bearer $$API_KEY" http://speech:8000/health > /dev/null; do sleep 2; done
+        curl -sf -X POST -H "Authorization: Bearer $$API_KEY" "http://speech:8000/v1/models/$$MODEL" && echo " ready"
+
+  # ---- one-off: migrations, then the restricted login role --------------------------------------------------------------
+  migrate:
+    image: ${REGISTRY:-ghcr.io/ts-roms}/healthcare-api:${VERSION:-latest}
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      MIGRATION_DATABASE_URL: postgres://healthcare:${POSTGRES_PASSWORD}@postgres:5432/healthcare
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD}
+      APP_DATABASE_ROLE: ${APP_DATABASE_ROLE:-healthcare_api}
+      # For `docker compose run --rm migrate node tools/db/seed.js` (first organization and administrator).
+      DATABASE_URL: postgres://healthcare:${POSTGRES_PASSWORD}@postgres:5432/healthcare
+      SEED_ORG_CODE: ${ORGANIZATION_CODE:-demo}
+      SEED_ORG_NAME: ${ORGANIZATION_NAME:-Demo Health}
+      SEED_FACILITY_NAME: ${FACILITY_NAME:-Main Clinic}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    command: ["sh", "-c", "node tools/db/migrate.js && node tools/db/bootstrap-app-role.js"]
+    restart: "no"
+
+  # ---- application ------------------------------------------------------------------------------------------------------
+  api:
+    image: ${REGISTRY:-ghcr.io/ts-roms}/healthcare-api:${VERSION:-latest}
+    restart: *restart
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      object-storage-init: { condition: service_completed_successfully }
+    environment:
+      <<: *backend-env
+      PORT: "3333"
+      TRUST_PROXY: "true"
+      CORS_ORIGINS: https://${STAFF_DOMAIN},https://${PORTAL_DOMAIN},https://${KIOSK_DOMAIN:-kiosk.localhost}
+      # Voice on the organization's own server: set SPEECH_URL=http://speech:8000 and start with `--profile voice`
+      # (README, "Voice on your own server"). Empty: the staff app uses the browser's own speech recognition.
+      SPEECH_URL: ${SPEECH_URL:-}
+      SPEECH_MODEL: ${SPEECH_MODEL:-Systran/faster-whisper-small}
+      SPEECH_API_KEY: ${SPEECH_API_KEY:-}
+      SPEECH_TIMEOUT_MS: ${SPEECH_TIMEOUT_MS:-15000}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3333/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      retries: 30
+
+  notification-worker:
+    image: ${REGISTRY:-ghcr.io/ts-roms}/healthcare-notification-worker:${VERSION:-latest}
+    restart: *restart
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    environment: *backend-env
+
+  integration-worker:
+    image: ${REGISTRY:-ghcr.io/ts-roms}/healthcare-integration-worker:${VERSION:-latest}
+    restart: *restart
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    environment: *backend-env
+
+  staff:
+    image: ${REGISTRY:-ghcr.io/ts-roms}/healthcare-staff:${VERSION:-latest}
+    restart: *restart
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+      API_BASE_URL: http://api:3333/api/v1
+      REALTIME_URL: https://${API_DOMAIN:?set API_DOMAIN}/realtime
+      PORTAL_BASE_URL: https://${PORTAL_DOMAIN}
+      STAFF_IDLE_MINUTES: ${STAFF_IDLE_MINUTES:-20}
+      CSP_CONNECT_ORIGINS: ${CSP_CONNECT_ORIGINS:-}
+      MOBILE_APP_IOS_URL: ${MOBILE_APP_IOS_URL:-}
+      MOBILE_APP_ANDROID_URL: ${MOBILE_APP_ANDROID_URL:-}
+
+  portal:
+    image: ${REGISTRY:-ghcr.io/ts-roms}/healthcare-portal:${VERSION:-latest}
+    restart: *restart
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+      API_BASE_URL: http://api:3333/api/v1
+      REALTIME_URL: https://${API_DOMAIN}/realtime
+      PORTAL_ORGANIZATION_CODE: ${ORGANIZATION_CODE:-demo}
+      CSP_CONNECT_ORIGINS: ${CSP_CONNECT_ORIGINS:-}
+      MOBILE_APP_IOS_URL: ${MOBILE_APP_IOS_URL:-}
+      MOBILE_APP_ANDROID_URL: ${MOBILE_APP_ANDROID_URL:-}
+
+  # The patient self-service kiosk (optional): `docker compose --profile kiosk up -d`, with KIOSK_DOMAIN set.
+  kiosk:
+    image: ${REGISTRY:-ghcr.io/ts-roms}/healthcare-kiosk:${VERSION:-latest}
+    restart: *restart
+    profiles: [kiosk]
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+      API_BASE_URL: http://api:3333/api/v1
+      REALTIME_URL: https://${API_DOMAIN}/realtime
+      PORTAL_ORGANIZATION_CODE: ${ORGANIZATION_CODE:-demo}
+      KIOSK_PRIVACY_NOTICE: ${KIOSK_PRIVACY_NOTICE:-}
+
+  # ---- the only published service: HTTPS in front of the three web addresses -----------------------------------------
+  caddy:
+    image: caddy:2.10
+    restart: *restart
+    depends_on: [api, staff, portal]
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    environment:
+      STAFF_DOMAIN: ${STAFF_DOMAIN}
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      KIOSK_DOMAIN: ${KIOSK_DOMAIN:-kiosk.localhost}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      # LOCAL_CERTS=true: certificates from Caddy's own local authority (testing, internal networks).
+      CADDY_LOCAL_CERTS: ${LOCAL_CERTS:+local_certs}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  redis-data:
+  object-storage-data:
+  clamav-data:
+  speech-models:
+  caddy-data:
+  caddy-config:

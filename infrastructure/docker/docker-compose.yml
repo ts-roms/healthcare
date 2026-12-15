@@ -32,7 +32,8 @@ services:
       RUSTFS_CONSOLE_ENABLE: "true"
       # The app stores objects with SSE-S3 (AES256); RustFS needs a master key for that (dev-only value, 32 bytes, base64).
       RUSTFS_SSE_S3_MASTER_KEY: "ZGV2LW9ubHktc3NlLW1hc3Rlci1rZXktMzJieXRlcyE="
-    ports: ["9000:9000", "9001:9001"]
+    # Host ports can move if another project holds them: S3_HOST_PORT=9100 S3_CONSOLE_PORT=9101 (and point S3_ENDPOINT at the new port).
+    ports: ["${S3_HOST_PORT:-9000}:9000", "${S3_CONSOLE_PORT:-9001}:9001"]
     volumes: [object-storage-data:/data]
 
   # Creates the documents bucket once storage is reachable, then exits.
@@ -51,7 +52,8 @@ services:
   # Captures outbound email in development (UI on :8025).
   mailpit:
     image: axllent/mailpit
-    ports: ["1025:1025", "8025:8025"]
+    # Host ports can move if another project already holds them: MAILPIT_SMTP_PORT=1026 MAILPIT_UI_PORT=8026 (and point SMTP_URL at the new SMTP port).
+    ports: ["${MAILPIT_SMTP_PORT:-1025}:1025", "${MAILPIT_UI_PORT:-8025}:8025"]
 
   # Video for online consultations (LiveKit in dev mode: API key "devkey", secret "secret").
   # Set LIVEKIT_URL=ws://localhost:7880, LIVEKIT_API_KEY=devkey, LIVEKIT_API_SECRET=secret in .env to use it.

@@ -172,6 +172,12 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         description: "Which suggestion rules staff see, at which facilities, with your own thresholds.",
       },
       {
+        label: "Assistant commands",
+        href: "/admin/assistant/commands",
+        permissions: ["assistant.configure"],
+        description: "Your own phrases for opening a screen or running a report of figures, by voice or typing.",
+      },
+      {
         label: "Guided tour",
         href: "/admin/guided-tour",
         permissions: ["organization.manage"],

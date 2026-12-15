@@ -150,7 +150,7 @@ the screens that already show them.
 You can also ask from any screen, like a chat: select the round **Ask** button at the bottom-right corner (on a computer or tablet; it takes the
 place of the help button, which is then in the top bar). Type your question and press Enter, or select one of the examples. Your question appears on
 the right and the answer below it, as on the Ask page; select a link in an answer to open its screen (the chat closes and keeps the conversation
-until you open it again). **New chat** starts over, the arrows make the chat larger (and smaller again), **Open the Ask page** at its foot opens the
+until you open it again). **New chat** starts over, the arrows make the chat larger (and smaller again), the **Ask** page in the Assistant menu opens the
 Ask page (for saved questions and **Answer for all facilities I report on**), and × or Escape closes the chat. The conversation is forgotten when you reload the page; questions answered are kept in **Your questions** as
 usual.
 
@@ -324,3 +324,22 @@ Many error messages end with "(ref xxxxxxxx)". Give that reference to your admin
 - [Patient portal (MyHealth)](12-patient-portal.md)
 - [Administration](13-administration.md)
 - [Glossary and FAQ](14-glossary-and-faq.md)
+
+## Asking by voice
+
+In Chrome and Edge, a **microphone** button appears beside the question box of **Ask** (the round Ask button at the bottom-right corner) and in the **Go to** box (Ctrl+K). The first time, a short note explains that your browser's own speech service handles the audio and may send it to the browser's company, so speak only questions about figures, never a patient's name or details; choose English or Filipino and select **Understood, start**, then allow the microphone when the browser asks.
+
+1. Select the microphone and speak, for example "no-shows last week". It stops when you stop speaking; select it again to stop sooner.
+2. When you stop speaking the question is sent by itself and answered. If you would rather always check before sending, turn off **Send a spoken question when I stop speaking** under **My account → Voice**.
+3. An answer to a question you spoke is also read aloud (the sentence, never a patient), with amounts said as pesos and percentages in words. Under **My account → Voice** you can turn this off (**Read answers aloud**) and choose your language and the **Default**, **Female** or **Male** voice, and select **Hear it** to try it. The voices come from your device: if it has none of the kind you chose, the default voice is spoken higher or lower instead.
+   Spoken numbers from ten to ninety-nine become digits in the box ("last thirty days" is asked as "last 30 days").
+
+The microphone does not appear when your browser has no speech recognition: type the question instead.
+
+### Opening a patient by voice
+
+In the **Go to** box (Ctrl+K) the microphone also understands patients. The first time, a stronger note explains that a spoken name is heard by your browser's speech service, which may send the audio to the browser's company: use it only where your organization allows this and where others cannot overhear. Then say what you would type, for example "open Reyes labs", "book Santos tomorrow" or "billing Cruz". A patient number is understood when you say its digits ("zero zero four two").
+
+The results appear with the patient number, age, sex and **date of birth**, so two patients with the same name can be told apart. Results are numbered: select the microphone and say "two" or "the second one" to open that result, or open one with the keyboard or mouse as usual. Nothing opens until you choose, except a screen named on its own: say "open billing", "billing reports", "reports" (the management dashboard) or "appointments" and that screen opens at once, when you may open it and only one screen has that name. A name with a patient or a day ("billing Cruz", "appointments Friday") is listed instead. Your administrator may also have added phrases of their own (for example "cashier" for Billing); they work the same way, and in the Ask chat a phrase such as "inventory report" gives several answers at once. Patient searches by voice are recorded in the audit trail like typed ones.
+
+When your organization has its own speech server, the microphone sends your voice there instead of to your browser's company: the first-use note says so, and there is no separate step for patient names. The microphone then listens until you stop speaking (up to about twelve seconds) and shows **Reading what you said…** before the words appear. If the speech server cannot be reached, you are asked to type the question.

@@ -18,7 +18,9 @@ module.exports = {
       assets: ["./src/assets"],
       optimization: false,
       outputHashing: "none",
-      generatePackageJson: false,
+      // The self-hosted image build (infrastructure/self-host) sets NX_GENERATE_PACKAGE_JSON=true: the bundle then comes with
+      // a package.json and lockfile of the npm packages it loads at runtime, so the image installs only those.
+      generatePackageJson: process.env.NX_GENERATE_PACKAGE_JSON === "true",
       sourceMap: true,
     }),
   ],
