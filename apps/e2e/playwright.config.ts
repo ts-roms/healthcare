@@ -25,6 +25,7 @@ const ci = Boolean(process.env.CI);
 
 // Explicit values for everything the servers read, so a developer's .env (which Nx loads into tasks) cannot point the
 // run at the development database.
+const s3Endpoint = process.env.E2E_S3_ENDPOINT ?? (ci ? undefined : "http://localhost:9000");
 const apiEnv = {
   NODE_ENV: "development",
   PORT: String(API_PORT),
@@ -42,19 +43,26 @@ const apiEnv = {
   TRUST_PROXY: "true",
   // Object storage for stored documents (referral letters, copies of the record): the development compose service with
   // its own bucket, so a run never fills the development bucket. `docker compose up` creates it with
-  // `aws s3 mb s3://healthcare-documents-e2e` (docs/deployment/local-development.md). Without it those journeys skip.
-  S3_ENDPOINT: process.env.E2E_S3_ENDPOINT ?? "http://localhost:9000",
-  S3_REGION: "ap-southeast-1",
-  S3_BUCKET: process.env.E2E_S3_BUCKET ?? "healthcare-documents-e2e",
-  S3_ACCESS_KEY_ID: process.env.E2E_S3_ACCESS_KEY_ID ?? "healthcare",
-  S3_SECRET_ACCESS_KEY: process.env.E2E_S3_SECRET_ACCESS_KEY ?? "healthcare-dev-secret",
-  S3_FORCE_PATH_STYLE: "true",
+  // `aws s3 mb s3://healthcare-documents-e2e` (docs/deployment/local-development.md). Without it those journeys skip:
+  // in CI (no storage service) the endpoint is left unset unless E2E_S3_ENDPOINT names one, so they skip there instead of
+  // failing against an address nothing listens on.
+  ...(s3Endpoint
+    ? {
+        S3_ENDPOINT: s3Endpoint,
+        S3_REGION: "ap-southeast-1",
+        S3_BUCKET: process.env.E2E_S3_BUCKET ?? "healthcare-documents-e2e",
+        S3_ACCESS_KEY_ID: process.env.E2E_S3_ACCESS_KEY_ID ?? "healthcare",
+        S3_SECRET_ACCESS_KEY: process.env.E2E_S3_SECRET_ACCESS_KEY ?? "healthcare-dev-secret",
+        S3_FORCE_PATH_STYLE: "true",
+      }
+    : {}),
   // Spoken questions and dictation (journey 37) go to a fake speech server the journey starts on this port; the API does
   // not contact it until someone speaks.
   SPEECH_URL: `http://127.0.0.1:${SPEECH_PORT}`,
 };
 // The journeys that need stored documents check this (they skip when it is empty).
-process.env.S3_ENDPOINT = apiEnv.S3_ENDPOINT;
+if (s3Endpoint) process.env.S3_ENDPOINT = s3Endpoint;
+else delete process.env.S3_ENDPOINT;
 // No video server: online consultations run without video (the clinician can call the patient's number). Nx loads a
 // developer's .env into this process, and the web servers inherit it, so drop any video settings from it.
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]) delete process.env[key];
